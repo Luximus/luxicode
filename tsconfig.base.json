@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "allowJs": false,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@luxicode/codex-shared": ["packages/codex-shared/src/index.ts"],
+      "@luxicode/codex-backend": ["packages/codex-backend/src/index.ts"],
+      "@luxicode/codex-frontend": ["packages/codex-frontend/src/index.ts"]
+    }
+  }
+}
+

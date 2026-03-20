@@ -1,0 +1,31 @@
+{
+  "name": "codex-workbench-npm",
+  "private": true,
+  "version": "0.2.0",
+  "packageManager": "pnpm@10.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "up": "pnpm dev",
+    "dev": "pnpm --parallel --filter @luxicode/codex-backend dev --filter @luxicode/playground dev",
+    "dev:playground": "pnpm --filter @luxicode/playground dev",
+    "dev:backend": "pnpm --filter @luxicode/codex-backend dev",
+    "build": "pnpm -r build",
+    "check": "pnpm -r check && pnpm check:package-policy && pnpm check:shallow-imports",
+    "check:package-policy": "node scripts/check-package-policy.mjs",
+    "check:shallow-imports": "node scripts/check-shallow-imports.mjs",
+    "validate:publish": "pnpm check:package-policy && node scripts/validate-publish.mjs",
+    "smoke:packages": "node scripts/smoke-test-packages.mjs",
+    "publish:frontend": "pnpm --filter @luxicode/codex-frontend publish --access public",
+    "publish:backend": "pnpm --filter @luxicode/codex-backend publish --access public",
+    "publish:shared": "pnpm --filter @luxicode/codex-shared publish --access public"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
+

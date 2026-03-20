@@ -1,0 +1,27 @@
+---
+import '../styles/tokens.css';
+
+interface Props {
+  label?: string;
+  href?: string;
+}
+
+const { label = 'Open workbench', href = '#codex-workbench' } = Astro.props;
+---
+
+<a class="cw-launcher" href={href}>{label}</a>
+
+<style>
+  .cw-launcher {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.85rem 1.1rem;
+    border-radius: 999px;
+    border: 1px solid var(--cw-border);
+    background: linear-gradient(180deg, rgba(98,167,255,0.22), rgba(98,167,255,0.12));
+    color: var(--cw-text);
+    font: 700 0.92rem/1 var(--cw-font);
+    text-decoration: none;
+  }
+</style>

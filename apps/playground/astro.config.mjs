@@ -1,0 +1,12 @@
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+  server: {
+    port: 4321,
+    host: true
+  },
+  site: 'http://localhost:4321',
+  devToolbar: {
+    enabled: false
+  }
+});

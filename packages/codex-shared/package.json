@@ -1,0 +1,52 @@
+{
+  "name": "@luxicode/codex-shared",
+  "version": "0.2.0",
+  "description": "Shared contracts for the Codex Workbench frontend and backend packages.",
+  "keywords": [
+    "codex",
+    "workbench",
+    "types",
+    "contracts",
+    "typescript"
+  ],
+  "homepage": "https://github.com/your-org/orion#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/orion.git",
+    "directory": "packages/codex-shared"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/orion/issues"
+  },
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.en.md",
+    "README.es.md"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsup src/index.ts --format esm --dts --watch",
+    "build": "tsup src/index.ts --format esm --dts",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "tsup": "^8.5.0"
+  }
+}
+

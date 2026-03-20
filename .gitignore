@@ -1,0 +1,10 @@
+node_modules
+.pnpm-store
+.astro
+dist
+coverage
+.env
+.env.local
+.artifacts
+.vscode
+.DS_Store

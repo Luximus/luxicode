@@ -1,0 +1,2625 @@
+﻿---
+import {
+  CODEX_WORKBENCH_CONSOLE_EXEC_PATH,
+  CODEX_WORKBENCH_CONSOLE_HISTORY_PATH,
+  CODEX_WORKBENCH_CONFIG_PATH,
+  CODEX_WORKBENCH_FILES_ACTION_PATH,
+  CODEX_WORKBENCH_FILE_PATH,
+  CODEX_WORKBENCH_FILES_PATH,
+  CODEX_WORKBENCH_LOGS_PATH
+} from '@luxicode/codex-shared';
+import CodexChatScreen from './CodexChatScreen.astro';
+
+export interface PanelNavItem {
+  label: string;
+  href?: string;
+  active?: boolean;
+}
+
+export interface PanelInfoCard {
+  title: string;
+  content?: string;
+  list?: string[];
+}
+
+interface Props {
+  agentBaseUrl: string;
+  brandMark?: string;
+  brandTitle?: string;
+  brandSubtitle?: string;
+  tabs?: PanelNavItem[];
+  rightCards?: PanelInfoCard[];
+  primaryActionLabel?: string;
+  secondaryActionLabel?: string;
+  explorerTitle?: string;
+}
+
+const {
+  agentBaseUrl,
+  rightCards = [
+    { title: 'Estado', content: 'Modo runtime activo' },
+    { title: 'Checklist', list: ['Backend levantado', 'API key configurada', 'Scope @luxicode'] },
+    { title: 'Tips', content: 'Pide cambios concretos con ruta/archivo para respuestas mas precisas.' }
+  ],
+  explorerTitle = 'EXPLORER'
+} = Astro.props;
+
+const shellId = `lx-panel-${Math.random().toString(36).slice(2, 10)}`;
+const filesEndpoint = new URL(CODEX_WORKBENCH_FILES_PATH, `${agentBaseUrl}/`).toString();
+const filesActionEndpoint = new URL(CODEX_WORKBENCH_FILES_ACTION_PATH, `${agentBaseUrl}/`).toString();
+const fileEndpoint = new URL(CODEX_WORKBENCH_FILE_PATH, `${agentBaseUrl}/`).toString();
+const configEndpoint = new URL(CODEX_WORKBENCH_CONFIG_PATH, `${agentBaseUrl}/`).toString();
+const consoleExecEndpoint = new URL(CODEX_WORKBENCH_CONSOLE_EXEC_PATH, `${agentBaseUrl}/`).toString();
+const consoleHistoryEndpoint = new URL(CODEX_WORKBENCH_CONSOLE_HISTORY_PATH, `${agentBaseUrl}/`).toString();
+const logsEndpoint = new URL(CODEX_WORKBENCH_LOGS_PATH, `${agentBaseUrl}/`).toString();
+const rightCardsJson = JSON.stringify(rightCards);
+const GO_ICON = {
+  chat: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v6.5C0 11.216.784 12 1.75 12H4.5l2.9 2.32a.75.75 0 0 0 1.1-.586V12h5.75A1.75 1.75 0 0 0 16 10.25v-6.5A1.75 1.75 0 0 0 14.25 2Zm-.25 1.75c0-.138.112-.25.25-.25h12.5c.138 0 .25.112.25.25v6.5a.25.25 0 0 1-.25.25H7.75a.75.75 0 0 0-.75.75v1.19L5.47 11.216A.75.75 0 0 0 5 11H1.75a.25.25 0 0 1-.25-.25Z"/></svg>',
+  file: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.75 1A1.75 1.75 0 0 0 1 2.75v10.5C1 14.216 1.784 15 2.75 15h10.5A1.75 1.75 0 0 0 15 13.25V5.56a1.75 1.75 0 0 0-.513-1.237L10.677.513A1.75 1.75 0 0 0 9.44 0H2.75ZM2.5 2.75c0-.138.112-.25.25-.25H9v3.25C9 6.44 9.56 7 10.25 7h2.25v6.25a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25Zm8-.19L12.69 4.75H10.5Z"/></svg>',
+  folder: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v8.5C0 13.216.784 14 1.75 14h12.5A1.75 1.75 0 0 0 16 12.25v-6.5A1.75 1.75 0 0 0 14.25 4H8.6a.25.25 0 0 1-.2-.1l-.9-1.2A1.75 1.75 0 0 0 6.1 2Zm-.25 1.75c0-.138.112-.25.25-.25h4.35a.25.25 0 0 1 .2.1l.9 1.2c.33.44.849.7 1.4.7h5.65a.25.25 0 0 1 .25.25v6.5a.25.25 0 0 1-.25.25H1.75a.25.25 0 0 1-.25-.25Z"/></svg>',
+  info: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16ZM6.75 6.5a.75.75 0 0 0 0 1.5h.5v3h-.5a.75.75 0 0 0 0 1.5h2.5a.75.75 0 0 0 0-1.5h-.5V6.5Zm1-2.5a1 1 0 1 0 .001 1.999A1 1 0 0 0 7.75 4Z"/></svg>',
+  terminal: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 2A1.75 1.75 0 0 0 0 3.75v8.5C0 13.216.784 14 1.75 14h12.5A1.75 1.75 0 0 0 16 12.25v-8.5A1.75 1.75 0 0 0 14.25 2Zm-.25 1.75c0-.138.112-.25.25-.25h12.5c.138 0 .25.112.25.25v8.5a.25.25 0 0 1-.25.25H1.75a.25.25 0 0 1-.25-.25Zm2.22 1.97a.75.75 0 1 0-1.06 1.06L4.88 9 2.66 11.22a.75.75 0 0 0 1.06 1.06l2.75-2.75a.75.75 0 0 0 0-1.06Zm4.03 5.03a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5Z"/></svg>',
+  list: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 3.75a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Zm3.25-.75a.75.75 0 0 0 0 1.5h8a.75.75 0 0 0 0-1.5Zm0 4.75a.75.75 0 0 0 0 1.5h8a.75.75 0 0 0 0-1.5Zm0 4.75a.75.75 0 0 0 0 1.5h8a.75.75 0 0 0 0-1.5ZM2 8.5a.75.75 0 1 1 1.5 0A.75.75 0 0 1 2 8.5Zm0 4.75a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0Z"/></svg>',
+  gear: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.664.534a1.75 1.75 0 0 0-3.328 0l-.256.9a5.97 5.97 0 0 0-.942.392l-.847-.41a1.75 1.75 0 0 0-2.214.79L1.37 3.43a1.75 1.75 0 0 0 .35 2.275l.694.62a5.84 5.84 0 0 0 0 1.35l-.694.62a1.75 1.75 0 0 0-.35 2.275l.707 1.224a1.75 1.75 0 0 0 2.214.79l.847-.41c.302.16.617.29.942.392l.256.9a1.75 1.75 0 0 0 3.328 0l.256-.9c.325-.102.64-.232.942-.392l.847.41a1.75 1.75 0 0 0 2.214-.79l.707-1.224a1.75 1.75 0 0 0-.35-2.275l-.694-.62a5.84 5.84 0 0 0 0-1.35l.694-.62a1.75 1.75 0 0 0 .35-2.275l-.707-1.224a1.75 1.75 0 0 0-2.214-.79l-.847.41a5.97 5.97 0 0 0-.942-.392ZM8 10.25A2.25 2.25 0 1 1 8 5.75a2.25 2.25 0 0 1 0 4.5Z"/></svg>',
+  plus: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.25 2a.75.75 0 0 1 1.5 0v5.25H14a.75.75 0 0 1 0 1.5H8.75V14a.75.75 0 0 1-1.5 0V8.75H2a.75.75 0 0 1 0-1.5h5.25Z"/></svg>',
+  pencil: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474L6.44 13.12a1.75 1.75 0 0 1-.792.44l-3.23.807a.75.75 0 0 1-.91-.91l.807-3.23a1.75 1.75 0 0 1 .44-.792Zm1.414 1.06a.25.25 0 0 0-.354 0l-.84.841 1.792 1.793.841-.841a.25.25 0 0 0 0-.354Zm-.463 3.694L10.172 4.39 3.49 11.07a.25.25 0 0 0-.063.113l-.45 1.802 1.802-.45a.25.25 0 0 0 .113-.063Z"/></svg>',
+  trash: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.5 1.75A1.75 1.75 0 0 1 8.25 0h-.5A1.75 1.75 0 0 1 9.5 1.75V2H13a.75.75 0 0 1 0 1.5h-.63l-.66 9.24A1.75 1.75 0 0 1 9.96 14.5H6.04a1.75 1.75 0 0 1-1.74-1.76L3.64 3.5H3a.75.75 0 0 1 0-1.5h3.5ZM8 1.5a.25.25 0 0 0-.25.25V2h.5v-.25A.25.25 0 0 0 8 1.5Zm-2.86 2 .65 9.12a.25.25 0 0 0 .25.24h3.92a.25.25 0 0 0 .25-.24l.65-9.12Z"/></svg>',
+  copy: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 2.75A1.75 1.75 0 0 1 1.75 1h6.5A1.75 1.75 0 0 1 10 2.75v6.5A1.75 1.75 0 0 1 8.25 11h-6.5A1.75 1.75 0 0 1 0 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v6.5c0 .138.112.25.25.25h6.5a.25.25 0 0 0 .25-.25v-6.5a.25.25 0 0 0-.25-.25Zm10-1.5A1.75 1.75 0 0 1 13.5 2.75v8.5A1.75 1.75 0 0 1 11.75 13h-1a.75.75 0 0 1 0-1.5h1a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-1a.75.75 0 0 1 0-1.5Z"/></svg>',
+  send: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M15.854.146a.5.5 0 0 0-.53-.12l-14 5a.5.5 0 0 0 .02.947l6.12 1.96 1.96 6.12a.5.5 0 0 0 .947.02l5-14a.5.5 0 0 0-.12-.53ZM8.59 7.41l-5.3-1.7L13.5 2.06Zm.71 2.3-1.7-5.3 5.35-4.91Z"/></svg>'
+};
+---
+
+<section id={shellId} class="docs-layout docs-layout--drawer-nav" data-layout="columns">
+
+  <div class="docs-shell docs-shell--panel-spacious">
+    <aside class="docs-sidebar" data-left-sidebar>
+      <section class="lx-sidebar-pane" data-left-pane="explorer">
+        <div class="lx-sidebar-head">
+          <p class="docs-sidebar-title">{explorerTitle}</p>
+          <div class="lx-sidebar-actions">
+            <button class="ui-button ui-button--ghost lx-config-trigger lx-sidebar-config-trigger" type="button" data-open-global-config aria-label="Configuración global"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.gear}></span></button>
+          </div>
+        </div>
+        <div data-tree-host>
+          <label class="lx-explorer-path-label">Ruta actual
+            <div class="lx-explorer-path-picker" data-explorer-path-picker>
+              <button
+                type="button"
+                class="lx-explorer-path-input lx-explorer-path-trigger"
+                data-explorer-path-trigger
+                aria-haspopup="listbox"
+                aria-expanded="false"
+              >/</button>
+              <div class="lx-explorer-path-menu" data-explorer-path-menu hidden>
+                <button type="button" class="lx-explorer-path-option" data-path-option="" disabled>/</button>
+              </div>
+            </div>
+          </label>
+          <div class="lx-tree-root" data-files-tree><p class="lx-tree-loading lx-skeleton-line">Cargando archivos...</p></div>
+        </div>
+      </section>
+      <section class="lx-sidebar-pane lx-sidebar-pane--settings" data-left-pane="settings" hidden>
+        <div class="lx-sidebar-head lx-sidebar-head--settings">
+          <button class="ui-button ui-button--ghost lx-sidebar-back" type="button" data-close-global-config aria-label="Volver a explorer">
+            <span class="lx-tab-icon" aria-hidden="true">←</span>
+          </button>
+          <p class="docs-sidebar-title">CONFIGURACIÓN GLOBAL</p>
+        </div>
+        <section class="lx-global-config-controls">
+          <label><span>Modelo</span>
+            <select data-global-model>
+              <option value="gpt-5.4">gpt-5.4</option>
+              <option value="gpt-5.4-mini">gpt-5.4-mini</option>
+              <option value="gpt-5.3-codex">gpt-5.3-codex</option>
+              <option value="gpt-5.2-codex">gpt-5.2-codex</option>
+            </select>
+          </label>
+          <label><span>Effort</span>
+            <select data-global-effort>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+              <option value="high">high</option>
+            </select>
+          </label>
+          <label><span>Summary</span>
+            <select data-global-summary>
+              <option value="auto">auto</option>
+              <option value="verbose">verbose</option>
+              <option value="none">none</option>
+            </select>
+          </label>
+          <label><span>Entorno</span>
+            <select data-runtime-shell>
+              <option value="windows">Windows</option>
+              <option value="linux">Linux</option>
+            </select>
+          </label>
+          <label class="lx-global-config-toggle">
+            <input data-global-apply-patch type="checkbox" checked />
+            <span>Apply patch tool</span>
+          </label>
+        </section>
+        <section class="lx-global-config-actions">
+          <p data-global-config-status>Sin cambios guardados.</p>
+          <button type="button" class="ui-button" data-global-config-save>Guardar configuración global</button>
+        </section>
+      </section>
+    </aside>
+    <div class="lx-resizer lx-resizer--left" data-resizer="left" role="separator" aria-label="Redimensionar explorer" aria-orientation="vertical" tabindex="0"></div>
+
+    <article class="docs-main">
+      <div class="lx-main-toolbar">
+        <div class="lx-content-tabs" role="tablist" aria-label="Area principal">
+          <button class="lx-content-tab is-active" type="button" data-tab="chat" role="tab" aria-selected="true"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.chat}></span><span>Chat</span></button>
+          <button class="lx-content-tab" type="button" data-tab="file" role="tab" aria-selected="false"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.file}></span><span>Editor</span></button>
+          <button class="lx-content-tab" type="button" data-tab="explorer" data-layout-tab hidden role="tab" aria-selected="false"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.folder}></span><span>Explorer</span></button>
+          <button class="lx-content-tab" type="button" data-tab="context" data-layout-tab hidden role="tab" aria-selected="false"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.info}></span><span>Context</span></button>
+        </div>
+        <button class="ui-button ui-button--ghost lx-config-trigger" type="button" data-open-global-config aria-label="Configuración global"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.gear}></span></button>
+      </div>
+
+      <section class="lx-panel is-active" data-panel="chat"><CodexChatScreen agentBaseUrl={agentBaseUrl} showHeader={false} compact={true} /></section>
+
+      <section class="lx-panel" data-panel="file" hidden>
+        <header class="lx-file-header">
+          <div>
+            <p class="lx-file-path" data-file-path>Selecciona un archivo en el explorador</p>
+            <p class="lx-file-meta" data-file-meta>-</p>
+          </div>
+          <a class="lx-file-open" data-file-open href="#" target="_blank" rel="noreferrer noopener" hidden>Abrir raw</a>
+        </header>
+        <div class="lx-file-body" data-file-body><p class="lx-file-empty">No hay archivo seleccionado.</p></div>
+        <form class="lx-editor-chat-composer" data-editor-chat-form>
+          <textarea
+            data-editor-chat-input
+            placeholder="Ejemplo: Refactoriza el componente X y agrega pruebas."
+            rows={4}
+          ></textarea>
+          <div class="lx-editor-chat-actions">
+            <div class="lx-editor-chat-tools">
+              <button type="button" class="lx-editor-chat-tool lx-editor-chat-tool--chat" data-editor-chat-back-chat>
+                <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.chat}></span>
+                <span>Chat</span>
+              </button>
+              <button type="button" class="lx-editor-chat-tool" data-editor-chat-open-left>
+                <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.folder}></span>
+                <span>Explorer</span>
+              </button>
+              <button type="button" class="lx-editor-chat-tool lx-editor-chat-tool--accent" data-editor-chat-open-right>
+                <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.info}></span>
+                <span>Contexto</span>
+              </button>
+              <button type="button" class="lx-editor-chat-tool" data-editor-chat-open-tools>
+                <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.gear}></span>
+                <span>Herramientas</span>
+              </button>
+            </div>
+            <button type="submit" class="lx-editor-chat-send" aria-label="Enviar a Codex">
+              <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.send}></span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="lx-panel" data-panel="console" hidden>
+        <div class="lx-console-history" data-console-history><p class="lx-console-empty">No hay comandos ejecutados.</p></div>
+        <form class="lx-console-form" data-console-form>
+          <p class="lx-console-cwd" data-console-cwd-display>CWD: -</p>
+          <input data-console-command type="text" placeholder="Escribe comando y presiona Enter" autocomplete="off" />
+          <div class="lx-console-actions">
+            <p class="lx-console-status" data-console-status>Listo</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="lx-panel" data-panel="logs" hidden>
+        <div class="lx-logs-head">
+          <label>Dia
+            <select data-logs-date></select>
+          </label>
+          <div class="lx-logs-actions">
+            <button class="ui-button ui-button--ghost" type="button" data-logs-refresh>Refrescar</button>
+            <button class="ui-button ui-button--ghost" type="button" data-logs-clear-day>Limpiar dia</button>
+            <button class="ui-button ui-button--ghost" type="button" data-logs-clear-all>Limpiar todo</button>
+          </div>
+        </div>
+        <div class="lx-logs-body" data-logs-body><p class="lx-console-empty">Cargando logs...</p></div>
+      </section>
+
+      <section class="lx-panel" data-panel="explorer" hidden>
+        <div class="lx-inline-panel">
+          <p class="docs-sidebar-title">{explorerTitle}</p>
+          <div data-inline-explorer></div>
+        </div>
+      </section>
+
+      <section class="lx-panel" data-panel="context" hidden>
+        <div class="lx-inline-panel">
+          <p class="docs-sidebar-title">Context</p>
+          <div data-inline-context></div>
+        </div>
+      </section>
+    </article>
+    <div class="lx-resizer lx-resizer--right" data-resizer="right" role="separator" aria-label="Redimensionar context" aria-orientation="vertical" tabindex="0"></div>
+
+    <aside class="docs-rightbar" data-right-sidebar>
+      <div class="lx-right-toolbar">
+        <div class="lx-right-toolbar-head">
+          <p class="docs-sidebar-title">Context</p>
+        </div>
+        <div class="lx-right-tabs" role="tablist" aria-label="Panel derecho">
+          <button type="button" class="lx-right-tab is-active" data-right-tab="detail" aria-selected="true"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.info}></span><span>Detalle</span></button>
+          <button type="button" class="lx-right-tab" data-right-tab="console" aria-selected="false"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.terminal}></span><span>Consola</span></button>
+          <button type="button" class="lx-right-tab" data-right-tab="logs" aria-selected="false"><span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.list}></span><span>Logs</span></button>
+        </div>
+      </div>
+      <div data-context-host>
+        <div data-context-cards>
+          {rightCards.map((card) => (<div class="ui-card"><h3>{card.title}</h3>{card.content ? <p>{card.content}</p> : null}{card.list ? <ul>{card.list.map((entry) => <li>{entry}</li>)}</ul> : null}</div>))}
+        </div>
+      </div>
+    </aside>
+    <div class="lx-context-menu" data-tree-context-menu aria-hidden="true">
+      <button type="button" data-cm-action="open"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.file}></span><span>Abrir</span></button>
+      <button type="button" data-cm-action="set-cwd"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.terminal}></span><span>Usar como CWD</span></button>
+      <button type="button" data-cm-action="add-chat-context"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.plus}></span><span>Añadir a contexto chat</span></button>
+      <hr />
+      <button type="button" data-cm-action="create-file"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.file}></span><span>Crear archivo</span></button>
+      <button type="button" data-cm-action="rename"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.pencil}></span><span>Renombrar</span></button>
+      <button type="button" data-cm-action="delete"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.trash}></span><span>Eliminar</span></button>
+      <hr />
+      <button type="button" data-cm-action="copy-path"><span class="lx-cm-icon" aria-hidden="true" set:html={GO_ICON.copy}></span><span>Copiar ruta</span></button>
+    </div>
+    <dialog class="lx-action-modal" data-action-modal>
+      <form method="dialog" class="lx-action-modal-form" data-action-modal-form>
+        <header>
+          <h3 data-action-modal-title>Confirmar acción</h3>
+          <button type="button" data-action-modal-cancel aria-label="Cerrar">x</button>
+        </header>
+        <p data-action-modal-message></p>
+        <label class="lx-action-modal-field" data-action-modal-field hidden>
+          <span data-action-modal-label>Valor</span>
+          <input type="text" data-action-modal-input />
+        </label>
+        <footer>
+          <button type="button" class="ui-button ui-button--ghost" data-action-modal-cancel>Cancelar</button>
+          <button type="submit" class="ui-button" data-action-modal-confirm>Confirmar</button>
+        </footer>
+      </form>
+    </dialog>
+  </div>
+  <div class="lx-mobile-drawer-backdrop" data-mobile-drawer-backdrop aria-hidden="true"></div>
+  <nav class="lx-mobile-fab" aria-label="Paneles móviles">
+    <button type="button" class="lx-mobile-fab-btn" data-mobile-open-main>
+      <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.chat}></span>
+      <span data-mobile-main-label>Editor</span>
+    </button>
+    <button type="button" class="lx-mobile-fab-btn" data-mobile-open-left>
+      <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.folder}></span>
+      <span>Explorer</span>
+    </button>
+    <button type="button" class="lx-mobile-fab-btn" data-mobile-open-right>
+      <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.info}></span>
+      <span>Context</span>
+    </button>
+    <button type="button" class="lx-mobile-fab-btn" data-mobile-open-tools>
+      <span class="lx-tab-icon" aria-hidden="true" set:html={GO_ICON.gear}></span>
+      <span>Tools</span>
+    </button>
+  </nav>
+</section>
+
+<script
+  is:inline
+  define:vars={{
+    shellId,
+    agentBaseUrl,
+    filesEndpoint,
+    filesActionEndpoint,
+    fileEndpoint,
+    configEndpoint,
+    consoleExecEndpoint,
+    consoleHistoryEndpoint,
+    logsEndpoint,
+    rightCardsJson
+  }}
+>
+  // @ts-nocheck
+  (() => {
+    const shell = document.getElementById(shellId);
+    if (!shell) return;
+
+    const treeRoot = shell.querySelector('[data-files-tree]');
+    const contextMenu = shell.querySelector('[data-tree-context-menu]');
+    const tabButtons = Array.from(shell.querySelectorAll('[data-tab]'));
+    const tabPanels = Array.from(shell.querySelectorAll('[data-panel]'));
+    const filePanelEl = shell.querySelector('[data-panel="file"]');
+    const layoutButtons = Array.from(shell.querySelectorAll('[data-layout-mode]'));
+    const layoutTabButtons = Array.from(shell.querySelectorAll('[data-layout-tab]'));
+    const openGlobalConfigButtons = Array.from(shell.querySelectorAll('[data-open-global-config]'));
+    const resizers = Array.from(shell.querySelectorAll('[data-resizer]'));
+    const docsShell = shell.querySelector('.docs-shell');
+    const leftSidebar = shell.querySelector('[data-left-sidebar]');
+    const leftExplorerPane = shell.querySelector('[data-left-pane="explorer"]');
+    const leftSettingsPane = shell.querySelector('[data-left-pane="settings"]');
+    const closeGlobalConfigButtons = Array.from(shell.querySelectorAll('[data-close-global-config]'));
+    const rightSidebar = shell.querySelector('[data-right-sidebar]');
+    const treeHost = shell.querySelector('[data-tree-host]');
+    const contextHost = shell.querySelector('[data-context-host]');
+    const inlineExplorer = shell.querySelector('[data-inline-explorer]');
+    const inlineContext = shell.querySelector('[data-inline-context]');
+    const filePathEl = shell.querySelector('[data-file-path]');
+    const fileMetaEl = shell.querySelector('[data-file-meta]');
+    const fileOpenEl = shell.querySelector('[data-file-open]');
+    const fileBodyEl = shell.querySelector('[data-file-body]');
+    const editorChatForm = shell.querySelector('[data-editor-chat-form]');
+    const editorChatInput = shell.querySelector('[data-editor-chat-input]');
+    const editorChatBackToChat = shell.querySelector('[data-editor-chat-back-chat]');
+    const editorChatOpenLeft = shell.querySelector('[data-editor-chat-open-left]');
+    const editorChatOpenRight = shell.querySelector('[data-editor-chat-open-right]');
+    const editorChatOpenTools = shell.querySelector('[data-editor-chat-open-tools]');
+    const consoleHistoryEl = shell.querySelector('[data-console-history]');
+    const consoleForm = shell.querySelector('[data-console-form]');
+    const consoleCommandInput = shell.querySelector('[data-console-command]');
+    const consoleCwdDisplay = shell.querySelector('[data-console-cwd-display]');
+    const runtimeShellSelect = shell.querySelector('[data-runtime-shell]');
+    const globalModelSelect = shell.querySelector('[data-global-model]');
+    const globalEffortSelect = shell.querySelector('[data-global-effort]');
+    const globalSummarySelect = shell.querySelector('[data-global-summary]');
+    const globalApplyPatchToggle = shell.querySelector('[data-global-apply-patch]');
+    const globalConfigStatus = shell.querySelector('[data-global-config-status]');
+    const globalConfigSaveButton = shell.querySelector('[data-global-config-save]');
+    const consoleStatusEl = shell.querySelector('[data-console-status]');
+    const explorerPathPicker = shell.querySelector('[data-explorer-path-picker]');
+    const explorerPathTrigger = shell.querySelector('[data-explorer-path-trigger]');
+    const explorerPathMenu = shell.querySelector('[data-explorer-path-menu]');
+    const contextCardsEl = shell.querySelector('[data-context-cards]');
+    const rightTabButtons = Array.from(shell.querySelectorAll('[data-right-tab]'));
+    const mobileBackdrop = shell.querySelector('[data-mobile-drawer-backdrop]');
+    const mobileOpenMain = shell.querySelector('[data-mobile-open-main]');
+    const mobileMainLabel = shell.querySelector('[data-mobile-main-label]');
+    const mobileOpenLeft = shell.querySelector('[data-mobile-open-left]');
+    const mobileOpenRight = shell.querySelector('[data-mobile-open-right]');
+    const mobileOpenTools = shell.querySelector('[data-mobile-open-tools]');
+    const logsDateEl = shell.querySelector('[data-logs-date]');
+    const logsBodyEl = shell.querySelector('[data-logs-body]');
+    const logsRefreshButton = shell.querySelector('[data-logs-refresh]');
+    const logsClearDayButton = shell.querySelector('[data-logs-clear-day]');
+    const logsClearAllButton = shell.querySelector('[data-logs-clear-all]');
+    const actionModal = shell.querySelector('[data-action-modal]');
+    const actionModalForm = shell.querySelector('[data-action-modal-form]');
+    const actionModalTitle = shell.querySelector('[data-action-modal-title]');
+    const actionModalMessage = shell.querySelector('[data-action-modal-message]');
+    const actionModalField = shell.querySelector('[data-action-modal-field]');
+    const actionModalLabel = shell.querySelector('[data-action-modal-label]');
+    const actionModalInput = shell.querySelector('[data-action-modal-input]');
+    const actionModalCancelButtons = Array.from(shell.querySelectorAll('[data-action-modal-cancel]'));
+
+    if (
+      !docsShell ||
+      resizers.length < 2 ||
+      openGlobalConfigButtons.length === 0 ||
+      !leftSidebar ||
+      !leftExplorerPane ||
+      !leftSettingsPane ||
+      closeGlobalConfigButtons.length === 0 ||
+      !rightSidebar ||
+      !treeHost ||
+      !contextHost ||
+      !inlineExplorer ||
+      !inlineContext ||
+      !treeRoot ||
+      !contextMenu ||
+      !filePathEl ||
+      !fileMetaEl ||
+      !fileOpenEl ||
+      !fileBodyEl ||
+      !filePanelEl ||
+      !editorChatForm ||
+      !editorChatInput ||
+      !editorChatBackToChat ||
+      !editorChatOpenLeft ||
+      !editorChatOpenRight ||
+      !editorChatOpenTools ||
+      !consoleHistoryEl ||
+      !consoleForm ||
+      !consoleCommandInput ||
+      !consoleCwdDisplay ||
+      !runtimeShellSelect ||
+      !globalModelSelect ||
+      !globalEffortSelect ||
+      !globalSummarySelect ||
+      !globalApplyPatchToggle ||
+      !globalConfigStatus ||
+      !globalConfigSaveButton ||
+      !consoleStatusEl ||
+      !explorerPathPicker ||
+      !explorerPathTrigger ||
+      !explorerPathMenu ||
+      !contextCardsEl ||
+      rightTabButtons.length === 0 ||
+      !mobileBackdrop ||
+      !mobileOpenMain ||
+      !mobileMainLabel ||
+      !mobileOpenLeft ||
+      !mobileOpenRight ||
+      !mobileOpenTools ||
+      !logsDateEl ||
+      !logsBodyEl ||
+      !logsRefreshButton ||
+      !logsClearDayButton ||
+      !logsClearAllButton ||
+      !actionModal ||
+      !actionModalForm ||
+      !actionModalTitle ||
+      !actionModalMessage ||
+      !actionModalField ||
+      !actionModalLabel ||
+      !actionModalInput ||
+      actionModalCancelButtons.length === 0
+    ) return;
+
+    const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const formatBytes = (size) => {
+      if (!Number.isFinite(size)) return '-';
+      if (size < 1024) return `${size} B`;
+      if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+      return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+    };
+    const estimateTokens = (text) => Math.max(1, Math.ceil(String(text || '').length / 4));
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const formatUsd = (amount) => `$${Number(amount || 0).toFixed(4)}`;
+    const formatWhen = (iso) => {
+      const value = String(iso || '').trim();
+      if (!value) return '-';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString();
+    };
+    const askAction = ({ title, message, confirmLabel = 'Confirmar', requireInput = false, inputLabel = 'Valor', defaultValue = '' }) =>
+      new Promise((resolve) => {
+        actionModalTitle.textContent = title;
+        actionModalMessage.textContent = message;
+        actionModalField.hidden = !requireInput;
+        actionModalLabel.textContent = inputLabel;
+        actionModalInput.value = defaultValue;
+        const confirmButton = actionModalForm.querySelector('[data-action-modal-confirm]');
+        if (confirmButton) confirmButton.textContent = confirmLabel;
+
+        let settled = false;
+        const cleanup = () => {
+          actionModalForm.removeEventListener('submit', onSubmit);
+          actionModal.removeEventListener('close', onClose);
+          actionModalCancelButtons.forEach((button) => button.removeEventListener('click', onCancel));
+        };
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(value);
+        };
+        const onSubmit = (event) => {
+          event.preventDefault();
+          const inputValue = String(actionModalInput.value || '').trim();
+          if (requireInput && !inputValue) {
+            actionModalInput.focus();
+            return;
+          }
+          actionModal.close('confirm');
+          finish({ confirmed: true, value: inputValue });
+        };
+        const onClose = () => {
+          finish({ confirmed: false, value: '' });
+        };
+        const onCancel = () => {
+          actionModal.close('cancel');
+          finish({ confirmed: false, value: '' });
+        };
+
+        actionModalForm.addEventListener('submit', onSubmit);
+        actionModal.addEventListener('close', onClose);
+        actionModalCancelButtons.forEach((button) => button.addEventListener('click', onCancel));
+        actionModal.showModal();
+        if (requireInput) {
+          actionModalInput.focus();
+          actionModalInput.select();
+        }
+      });
+    const renderCards = (cards) => {
+      contextCardsEl.innerHTML = cards
+        .map((card) => {
+          const body = card.list
+            ? `<ul>${card.list.map((entry) => `<li>${escapeHtml(entry)}</li>`).join('')}</ul>`
+            : card.content
+              ? `<p>${escapeHtml(card.content)}</p>`
+              : '<p>-</p>';
+          return `<div class="ui-card"><h3>${escapeHtml(card.title)}</h3>${body}</div>`;
+        })
+        .join('');
+    };
+    const fallbackCards = (() => {
+      try {
+        const parsed = JSON.parse(rightCardsJson);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    })();
+
+    const renderContextCards = () => {
+      const detailView = activeTab === 'context' ? detailTab : activeTab;
+      if (rightTab === 'detail' && detailView === 'chat') {
+        const totalTokens = chatStats.inputTokens + chatStats.outputTokens;
+        const estimatedCost = (chatStats.inputTokens / 1000) * 0.005 + (chatStats.outputTokens / 1000) * 0.015;
+        renderCards([
+          {
+            title: 'Uso Codex',
+            list: [
+              `Mensajes user: ${chatStats.userMessages}`,
+              `Mensajes assistant: ${chatStats.assistantMessages}`,
+              `Tokens IN aprox: ${chatStats.inputTokens}`,
+              `Tokens OUT aprox: ${chatStats.outputTokens}`,
+              `Tokens totales aprox: ${totalTokens}`,
+              `Gasto aprox: ${formatUsd(estimatedCost)} (estimado local)`
+            ]
+          },
+          {
+            title: 'Estado Chat',
+            content: chatStats.status
+          },
+          {
+            title: 'Tips',
+            content: 'Las metricas de tokens/costo son aproximadas y no reemplazan facturacion oficial.'
+          }
+        ]);
+        return;
+      }
+
+      if (rightTab === 'detail' && detailView === 'file') {
+        if (!currentFileStats) {
+          renderCards([
+            { title: 'Archivo', content: 'Selecciona un archivo para ver detalles.' },
+            { title: 'Estado', content: 'Sin archivo activo.' }
+          ]);
+          return;
+        }
+        renderCards([
+          {
+            title: 'Archivo Activo',
+            list: [
+              `Ruta: ${currentFileStats.relativePath}`,
+              `Tipo: ${currentFileStats.kind}`,
+              `Mime: ${currentFileStats.mime}`,
+              `Tamano: ${formatBytes(currentFileStats.size)}`
+            ]
+          },
+          {
+            title: 'Revision',
+            list: [
+              `Actualizado: ${formatWhen(currentFileStats.updatedAt)}`,
+              `Truncado: ${currentFileStats.truncated ? 'si' : 'no'}`,
+              `Raw: ${currentFileStats.rawUrl ? 'disponible' : 'no disponible'}`
+            ]
+          }
+        ]);
+        return;
+      }
+
+      if (rightTab === 'console') {
+        const last = consoleEntries[0] ?? null;
+        const failures = consoleEntries.filter((entry) => entry.exitCode !== 0).length;
+        renderCards([
+          {
+            title: 'Consola',
+            list: [
+              `Comandos en historial: ${consoleEntries.length}`,
+              `Con error: ${failures}`,
+              `Shell activa: ${currentRuntimeShell}`,
+              `CWD: ${joinWorkspacePath(currentConsoleCwd)}`
+            ]
+          },
+          {
+            title: 'Ultimo Comando',
+            list: last
+              ? [
+                  `${last.command}`,
+                  `Exit: ${last.exitCode === null ? 'null' : last.exitCode}`,
+                  `Finalizado: ${formatWhen(last.finishedAt)}`
+                ]
+              : ['Sin ejecuciones']
+          }
+        ]);
+        return;
+      }
+
+      if (rightTab === 'logs') {
+        const warnings = logsState.entries.filter((entry) => entry.level !== 'info').length;
+        const latest = logsState.entries[0]?.timestamp ?? null;
+        renderCards([
+          {
+            title: 'Logs Codex',
+            list: [
+              `Dia activo: ${logsState.date}`,
+              `Entradas: ${logsState.entries.length}`,
+              `Warn/Error: ${warnings}`,
+              `Dias con registro: ${logsState.availableDates.length}`
+            ]
+          },
+          {
+            title: 'Ultimo Evento',
+            content: latest ? formatWhen(latest) : 'Sin eventos en el dia seleccionado.'
+          }
+        ]);
+        return;
+      }
+
+      renderCards(fallbackCards);
+    };
+
+    const setRightTab = (tab) => {
+      rightTab = tab === 'console' || tab === 'logs' ? tab : 'detail';
+      for (const button of rightTabButtons) {
+        const isActive = button.getAttribute('data-right-tab') === rightTab;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      }
+      renderContextCards();
+    };
+    const syncMobileMainButton = () => {
+      const isEditor = activeTab === 'file';
+      mobileMainLabel.textContent = isEditor ? 'Chat' : 'Editor';
+    };
+    const applyEditorPanelLayout = () => {};
+
+    const switchTab = async (tab) => {
+      if (layoutMode !== 'tabs' && (tab === 'explorer' || tab === 'context')) {
+        tab = 'chat';
+      }
+      if (tab === 'console' || tab === 'logs') {
+        tab = 'chat';
+      }
+      activeTab = tab;
+      if (tab !== 'explorer' && tab !== 'context') detailTab = tab;
+      for (const button of tabButtons) {
+        const selected = button.getAttribute('data-tab') === tab;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-selected', selected ? 'true' : 'false');
+      }
+      for (const panel of tabPanels) {
+        const show = panel.getAttribute('data-panel') === tab;
+        panel.classList.toggle('is-active', show);
+        panel.hidden = !show;
+      }
+      syncMobileMainButton();
+      if (tab === 'file') requestAnimationFrame(applyEditorPanelLayout);
+      window.dispatchEvent(new CustomEvent('codex-main-tab-change', { detail: { tab: activeTab } }));
+      renderContextCards();
+    };
+    const fileIconClass = (entry) => {
+      if (entry.type === 'directory') return 'lx-icon--folder';
+      const ext = String(entry.extension || '').toLowerCase();
+      if (ext === 'ts' || ext === 'tsx') return 'lx-icon--ts';
+      if (ext === 'js' || ext === 'jsx' || ext === 'mjs' || ext === 'cjs') return 'lx-icon--js';
+      if (ext === 'json') return 'lx-icon--json';
+      if (ext === 'md') return 'lx-icon--md';
+      if (ext === 'astro') return 'lx-icon--astro';
+      if (ext === 'css' || ext === 'scss') return 'lx-icon--css';
+      if (ext === 'yml' || ext === 'yaml') return 'lx-icon--yaml';
+      if (ext === 'env' || entry.name.startsWith('.env')) return 'lx-icon--env';
+      if (['png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'ico'].includes(ext)) return 'lx-icon--img';
+      if (['mp4', 'webm', 'mov', 'mkv'].includes(ext)) return 'lx-icon--video';
+      if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return 'lx-icon--audio';
+      return 'lx-icon--file';
+    };
+
+    const createNodeLabel = (entry) => {
+      const label = document.createElement('span');
+      label.className = 'lx-node-label';
+      const icon = document.createElement('span');
+      icon.className = `lx-node-icon ${fileIconClass(entry)}`;
+      const name = document.createElement('span');
+      name.className = 'lx-node-name';
+      name.textContent = entry.name;
+      label.append(icon, name);
+      return label;
+    };
+
+    const listEntries = async (relativePath = '') => {
+      const url = new URL(filesEndpoint);
+      if (relativePath) url.searchParams.set('path', relativePath);
+      const response = await fetch(url.toString());
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    };
+    const notifyChatWorkspaceContext = () => {
+      window.dispatchEvent(
+        new CustomEvent('codex-workspace-context', {
+          detail: {
+            cwd: currentExplorerPath || '/',
+            contextPaths: Array.from(chatContextPaths),
+            shell: currentRuntimeShell
+          }
+        })
+      );
+    };
+
+    let selectedFileRow = null;
+    let draggedTreeEntry = null;
+    let workspaceRoot = '';
+    let currentConsoleCwd = '';
+    let currentRuntimeShell = 'auto';
+    let lastLoadedGlobalConfigPath = '/';
+    let contextTarget = null;
+    let consoleEntries = [];
+    let pendingCommand = null;
+    let activeTab = 'chat';
+    let detailTab = 'chat';
+    let rightTab = 'detail';
+    let activeMobileDrawer = '';
+    let layoutMode = 'columns';
+    let currentExplorerPath = '';
+    let isGlobalConfigVisible = false;
+    const chatContextPaths = new Set();
+    let chatStats = {
+      userMessages: 0,
+      assistantMessages: 1,
+      inputTokens: 0,
+      outputTokens: estimateTokens('Listo para ayudarte con cambios en este proyecto. Describe la tarea y la ejecuto.'),
+      status: 'Estado: idle'
+    };
+    let currentFileStats = null;
+    let logsState = {
+      date: new Date().toISOString().slice(0, 10),
+      availableDates: [],
+      entries: []
+    };
+    const normalizePath = (value) => String(value || '').replaceAll('\\', '/').replace(/^\/+/, '');
+    const normalizeRuntimeShell = (value) => {
+      const shell = String(value || '').trim().toLowerCase();
+      if (shell === 'windows' || shell === 'linux') return shell;
+      return /windows/i.test(navigator.userAgent) ? 'windows' : 'linux';
+    };
+    const toRelativeCwd = (absoluteOrRelativePath) => {
+      const candidate = normalizePath(absoluteOrRelativePath);
+      const root = normalizePath(workspaceRoot);
+      if (!candidate) return '';
+      if (!root) return candidate;
+      const candidateLower = candidate.toLowerCase();
+      const rootLower = root.toLowerCase();
+      if (candidateLower === rootLower) return '';
+      if (candidateLower.startsWith(`${rootLower}/`)) return candidate.slice(root.length + 1);
+      return candidate;
+    };
+    const joinWorkspacePath = (relativePath) => {
+      if (!workspaceRoot) return relativePath || '.';
+      if (!relativePath) return workspaceRoot;
+      return `${workspaceRoot.replace(/[\\/]+$/, '')}/${normalizePath(relativePath)}`;
+    };
+    const dispatchGlobalRuntimeConfig = () => {
+      window.dispatchEvent(
+        new CustomEvent('codex-chat-runtime-config', {
+          detail: {
+            model: String(globalModelSelect.value || 'gpt-5.4'),
+            effort: String(globalEffortSelect.value || 'medium'),
+            summary: String(globalSummarySelect.value || 'auto'),
+            includeApplyPatchTool: Boolean(globalApplyPatchToggle.checked)
+          }
+        })
+      );
+    };
+    const applyGlobalConfig = (config) => {
+      globalModelSelect.value = String(config.model || 'gpt-5.4');
+      globalEffortSelect.value = String(config.effort || 'medium');
+      globalSummarySelect.value = String(config.summary || 'auto');
+      globalApplyPatchToggle.checked = Boolean(config.includeApplyPatchTool);
+      globalConfigStatus.textContent = `Configuración cargada (${config.path || '/'})`;
+      dispatchGlobalRuntimeConfig();
+    };
+    const loadGlobalConfig = async (routePath) => {
+      const normalizedPath = String(routePath || '/');
+      const url = new URL(configEndpoint);
+      url.searchParams.set('path', normalizedPath);
+      const response = await fetch(url.toString());
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+      applyGlobalConfig(payload.config || {});
+      lastLoadedGlobalConfigPath = normalizedPath;
+    };
+    const saveGlobalConfig = async () => {
+      const path = currentExplorerPath || '/';
+      const response = await fetch(configEndpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path,
+          model: String(globalModelSelect.value || 'gpt-5.4'),
+          effort: String(globalEffortSelect.value || 'medium'),
+          summary: String(globalSummarySelect.value || 'auto'),
+          includeApplyPatchTool: Boolean(globalApplyPatchToggle.checked)
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+      lastLoadedGlobalConfigPath = path;
+      globalConfigStatus.textContent = `Guardado en ${path}`;
+      dispatchGlobalRuntimeConfig();
+    };
+    const setGlobalConfigOpen = (open) => {
+      isGlobalConfigVisible = Boolean(open);
+      leftExplorerPane.hidden = isGlobalConfigVisible;
+      leftSettingsPane.hidden = !isGlobalConfigVisible;
+      leftSidebar.classList.toggle('is-settings', isGlobalConfigVisible);
+      if (isGlobalConfigVisible && (currentExplorerPath || '/') !== lastLoadedGlobalConfigPath) {
+        void loadGlobalConfig(currentExplorerPath || '/').catch((error) => {
+          globalConfigStatus.textContent = `No se pudo cargar config: ${String(error)}`;
+        });
+      }
+    };
+
+    const setLayoutMode = (nextMode) => {
+      const mode = nextMode === 'tabs' ? 'tabs' : 'columns';
+      if (mode !== 'columns') stopResizing();
+      layoutMode = mode;
+      shell.setAttribute('data-layout', mode);
+
+      for (const button of layoutButtons) {
+        const isActive = button.getAttribute('data-layout-mode') === mode;
+        button.classList.toggle('is-active', isActive);
+      }
+      for (const button of layoutTabButtons) {
+        button.hidden = mode !== 'tabs';
+      }
+
+      if (mode === 'tabs') {
+        inlineExplorer.append(treeHost);
+        inlineContext.append(contextHost);
+        if (activeTab === 'chat' || activeTab === 'file') {
+          // keep current main tab
+        } else {
+          void switchTab('chat');
+        }
+      } else {
+        leftExplorerPane.append(treeHost);
+        rightSidebar.append(contextHost);
+        if (activeTab === 'explorer' || activeTab === 'context') {
+          void switchTab('chat');
+        }
+      }
+    };
+    const isMobileViewport = () => window.matchMedia('(max-width: 900px)').matches;
+    const syncMobileDrawer = () => {
+      const showBackdrop = isMobileViewport() && Boolean(activeMobileDrawer);
+      shell.toggleAttribute('data-mobile-drawer-open', showBackdrop);
+      shell.setAttribute('data-mobile-drawer-side', showBackdrop ? activeMobileDrawer : '');
+      mobileBackdrop.setAttribute('aria-hidden', showBackdrop ? 'false' : 'true');
+      if (!showBackdrop) activeMobileDrawer = '';
+    };
+    const openMobileDrawer = (side) => {
+      if (!isMobileViewport()) return;
+      activeMobileDrawer = side === 'right' ? 'right' : 'left';
+      syncMobileDrawer();
+    };
+    const closeMobileDrawer = () => {
+      activeMobileDrawer = '';
+      syncMobileDrawer();
+    };
+    tabButtons.forEach((button) =>
+      button.addEventListener('click', () => {
+        const tab = button.getAttribute('data-tab') || 'chat';
+        void switchTab(tab);
+      })
+    );
+    layoutButtons.forEach((button) =>
+      button.addEventListener('click', () => {
+        const mode = button.getAttribute('data-layout-mode') || 'columns';
+        setLayoutMode(mode);
+      })
+    );
+    openGlobalConfigButtons.forEach((button) =>
+      button.addEventListener('click', () => {
+        setGlobalConfigOpen(true);
+      })
+    );
+    editorChatOpenLeft.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('codex-open-side-panel', { detail: { side: 'left' } }));
+    });
+    editorChatOpenRight.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('codex-open-side-panel', { detail: { side: 'right' } }));
+    });
+    editorChatOpenTools.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('codex-open-chat-config', { detail: { open: true } }));
+    });
+    editorChatBackToChat.addEventListener('click', () => {
+      void switchTab('chat');
+    });
+    editorChatForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const prompt = String(editorChatInput.value || '').trim();
+      if (!prompt) return;
+      window.dispatchEvent(
+        new CustomEvent('codex-chat-submit-request', {
+          detail: { prompt, source: 'editor' }
+        })
+      );
+      editorChatInput.value = '';
+      void switchTab('chat');
+    });
+    rightTabButtons.forEach((button) =>
+      button.addEventListener('click', () => {
+        const tab = button.getAttribute('data-right-tab') || 'detail';
+        setRightTab(tab);
+      })
+    );
+    mobileOpenMain.addEventListener('click', () => {
+      const nextTab = activeTab === 'file' ? 'chat' : 'file';
+      void switchTab(nextTab);
+    });
+    mobileOpenLeft.addEventListener('click', () => openMobileDrawer('left'));
+    mobileOpenRight.addEventListener('click', () => openMobileDrawer('right'));
+    mobileOpenTools.addEventListener('click', () => {
+      openMobileDrawer('left');
+      setGlobalConfigOpen(true);
+    });
+    mobileBackdrop.addEventListener('click', closeMobileDrawer);
+    window.addEventListener('resize', () => {
+      if (!isMobileViewport()) closeMobileDrawer();
+      syncMobileDrawer();
+      applyEditorPanelLayout();
+    });
+    const setExplorerPathMenuOpen = (open) => {
+      explorerPathMenu.hidden = !open;
+      explorerPathTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    const closeExplorerPathMenu = () => setExplorerPathMenuOpen(false);
+    const openExplorerPathMenu = () => {
+      if (explorerPathTrigger.disabled) return;
+      setExplorerPathMenuOpen(true);
+    };
+    explorerPathTrigger.addEventListener('click', () => {
+      const isOpen = explorerPathTrigger.getAttribute('aria-expanded') === 'true';
+      if (isOpen) closeExplorerPathMenu();
+      else openExplorerPathMenu();
+    });
+    explorerPathMenu.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const option = target.closest('[data-path-option]');
+      if (!option || option.hasAttribute('disabled')) return;
+      const value = String(option.getAttribute('data-path-option') || '').trim();
+      closeExplorerPathMenu();
+      void applyExplorerPath(value);
+    });
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (!explorerPathPicker.contains(target)) closeExplorerPathMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeExplorerPathMenu();
+      if (event.key === 'Escape') setGlobalConfigOpen(false);
+    });
+    closeGlobalConfigButtons.forEach((button) =>
+      button.addEventListener('click', () => setGlobalConfigOpen(false))
+    );
+    globalConfigSaveButton.addEventListener('click', async () => {
+      try {
+        await saveGlobalConfig();
+      } catch (error) {
+        globalConfigStatus.textContent = `Error al guardar: ${String(error)}`;
+      }
+    });
+    [globalModelSelect, globalEffortSelect, globalSummarySelect, globalApplyPatchToggle].forEach((el) => {
+      el.addEventListener('change', () => {
+        globalConfigStatus.textContent = 'Cambios sin guardar.';
+        dispatchGlobalRuntimeConfig();
+      });
+    });
+    const RESIZE_STORAGE_KEY = 'lx_panel_column_sizes_v1';
+    const resizeState = { active: false, side: '', startX: 0, startLeft: 0, startRight: 0 };
+    const getShellRect = () => docsShell.getBoundingClientRect();
+    const getCurrentColumnSizes = () => {
+      const style = getComputedStyle(docsShell);
+      const left = parseFloat(style.getPropertyValue('--lx-left-width')) || leftSidebar.getBoundingClientRect().width || 290;
+      const right = parseFloat(style.getPropertyValue('--lx-right-width')) || rightSidebar.getBoundingClientRect().width || 260;
+      return { left, right };
+    };
+    const setColumnSizes = (sizes, persist = false) => {
+      const nextLeft = Number.isFinite(sizes.left) ? sizes.left : 290;
+      const nextRight = Number.isFinite(sizes.right) ? sizes.right : 260;
+      docsShell.style.setProperty('--lx-left-width', `${Math.round(nextLeft)}px`);
+      docsShell.style.setProperty('--lx-right-width', `${Math.round(nextRight)}px`);
+      if (persist) {
+        try {
+          localStorage.setItem(
+            RESIZE_STORAGE_KEY,
+            JSON.stringify({ left: Math.round(nextLeft), right: Math.round(nextRight) })
+          );
+        } catch {}
+      }
+    };
+    const clampColumnSizes = (sizes) => {
+      const shellRect = getShellRect();
+      const leftMin = 220;
+      const leftMax = 520;
+      const rightMin = 220;
+      const rightMax = 520;
+      const available = shellRect.width - 16;
+      const mainMin = 560;
+      let left = clamp(sizes.left, leftMin, leftMax);
+      let right = clamp(sizes.right, rightMin, rightMax);
+      if (left + right + mainMin > available) {
+        const overflow = left + right + mainMin - available;
+        if (resizeState.side === 'left') {
+          left = clamp(left - overflow, leftMin, leftMax);
+        } else if (resizeState.side === 'right') {
+          right = clamp(right - overflow, rightMin, rightMax);
+        } else {
+          const half = overflow / 2;
+          left = clamp(left - half, leftMin, leftMax);
+          right = clamp(right - half, rightMin, rightMax);
+        }
+      }
+      return { left, right };
+    };
+    const stopResizing = () => {
+      if (!resizeState.active) return;
+      resizeState.active = false;
+      resizeState.side = '';
+      document.body.classList.remove('lx-resizing');
+      window.removeEventListener('pointermove', onResizePointerMove);
+      window.removeEventListener('pointerup', onResizePointerUp);
+    };
+    const onResizePointerMove = (event) => {
+      if (!resizeState.active || layoutMode !== 'columns') return;
+      const deltaX = event.clientX - resizeState.startX;
+      const next = { left: resizeState.startLeft, right: resizeState.startRight };
+      if (resizeState.side === 'left') {
+        next.left = resizeState.startLeft + deltaX;
+      } else if (resizeState.side === 'right') {
+        next.right = resizeState.startRight - deltaX;
+      }
+      const clamped = clampColumnSizes(next);
+      setColumnSizes(clamped, false);
+    };
+    const onResizePointerUp = () => {
+      const current = getCurrentColumnSizes();
+      setColumnSizes(clampColumnSizes(current), true);
+      stopResizing();
+    };
+    const startResizing = (side, event) => {
+      if (layoutMode !== 'columns') return;
+      const current = getCurrentColumnSizes();
+      resizeState.active = true;
+      resizeState.side = side;
+      resizeState.startX = event.clientX;
+      resizeState.startLeft = current.left;
+      resizeState.startRight = current.right;
+      document.body.classList.add('lx-resizing');
+      window.addEventListener('pointermove', onResizePointerMove);
+      window.addEventListener('pointerup', onResizePointerUp);
+    };
+    resizers.forEach((resizer) => {
+      resizer.addEventListener('pointerdown', (event) => {
+        const side = resizer.getAttribute('data-resizer') || '';
+        startResizing(side, event);
+      });
+      resizer.addEventListener('keydown', (event) => {
+        if (layoutMode !== 'columns') return;
+        const side = resizer.getAttribute('data-resizer') || '';
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 32 : 16;
+        const current = getCurrentColumnSizes();
+        if (side === 'left') {
+          current.left += event.key === 'ArrowRight' ? step : -step;
+        } else if (side === 'right') {
+          current.right += event.key === 'ArrowLeft' ? step : -step;
+        }
+        setColumnSizes(clampColumnSizes(current), true);
+      });
+    });
+    window.addEventListener('resize', () => {
+      if (layoutMode !== 'columns') return;
+      const current = getCurrentColumnSizes();
+      setColumnSizes(clampColumnSizes(current), false);
+      applyEditorPanelLayout();
+    });
+
+    const updateConsoleCwdLabel = () => {
+      consoleCwdDisplay.textContent = `CWD: ${joinWorkspacePath(currentConsoleCwd)}`;
+      renderConsoleEntries(consoleEntries);
+      renderContextCards();
+    };
+
+    const hideContextMenu = () => {
+      contextMenu.classList.remove('is-open');
+      contextMenu.setAttribute('aria-hidden', 'true');
+      contextTarget = null;
+    };
+    const getParentPath = (relativePath) => {
+      const normalized = normalizePath(relativePath);
+      if (!normalized) return '';
+      const parts = normalized.split('/').filter(Boolean);
+      parts.pop();
+      return parts.join('/');
+    };
+    const refreshExplorerPathPicker = (entries = []) => {
+      const currentPath = normalizePath(currentExplorerPath);
+      const parentPath = getParentPath(currentPath);
+      const directories = Array.isArray(entries)
+        ? entries
+            .filter((entry) => entry?.type === 'directory')
+            .map((entry) => ({
+              name: String(entry.name || '').trim(),
+              path: normalizePath(entry.relativePath)
+            }))
+            .filter((entry) => entry.name && entry.path)
+        : [];
+
+      explorerPathTrigger.textContent = currentPath ? `/${currentPath}` : '/';
+      explorerPathMenu.innerHTML = '';
+
+      const upOption = document.createElement('button');
+      upOption.type = 'button';
+      upOption.className = 'lx-explorer-path-option';
+      upOption.setAttribute('data-path-option', parentPath);
+      upOption.textContent = '..';
+      upOption.disabled = !currentPath;
+      explorerPathMenu.append(upOption);
+
+      for (const directory of directories) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'lx-explorer-path-option';
+        option.setAttribute('data-path-option', directory.path);
+        option.textContent = directory.name;
+        explorerPathMenu.append(option);
+      }
+
+      if (!directories.length && !currentPath) {
+        const emptyOption = document.createElement('button');
+        emptyOption.type = 'button';
+        emptyOption.className = 'lx-explorer-path-option';
+        emptyOption.setAttribute('data-path-option', '');
+        emptyOption.textContent = '/';
+        emptyOption.disabled = true;
+        explorerPathMenu.append(emptyOption);
+      }
+    };
+
+    const applyExplorerPath = async (nextPath) => {
+      const normalized = normalizePath(nextPath);
+      explorerPathTrigger.disabled = true;
+      explorerPathTrigger.textContent = `${normalized ? `/${normalized}` : '/'} (cargando...)`;
+      closeExplorerPathMenu();
+      treeRoot.innerHTML = '<p class="lx-tree-loading lx-skeleton-line">Cargando archivos...</p>';
+      try {
+        const payload = await listEntries(normalized);
+        const root = document.createElement('details');
+        root.className = 'lx-tree-dir lx-tree-dir--root';
+        root.dataset.path = normalizePath(payload.requestedPath || normalized || '');
+        root.dataset.loaded = 'true';
+        root.open = true;
+        const rootSummary = document.createElement('summary');
+        rootSummary.className = 'lx-tree-summary lx-tree-summary--root';
+        workspaceRoot = String(payload.root || workspaceRoot || '');
+        currentExplorerPath = String(payload.requestedPath || normalized || '');
+        currentConsoleCwd = currentExplorerPath;
+        updateConsoleCwdLabel();
+        notifyChatWorkspaceContext();
+        if (isGlobalConfigVisible) {
+          void loadGlobalConfig(currentExplorerPath || '/').catch((error) => {
+            globalConfigStatus.textContent = `No se pudo cargar config: ${String(error)}`;
+          });
+        }
+        const currentBaseName = currentExplorerPath.split('/').filter(Boolean).pop() || '';
+        const workspaceBaseName = workspaceRoot.split(/[\\/]/).filter(Boolean).pop() || 'workspace';
+        const rootDisplayName = (currentBaseName || workspaceBaseName).toUpperCase();
+        rootSummary.append(createNodeLabel({ name: rootDisplayName, extension: null, type: 'directory' }));
+        rootSummary.draggable = true;
+        rootSummary.addEventListener('dragstart', (event) => {
+          draggedTreeEntry = { type: 'directory', relativePath: currentExplorerPath };
+          event.dataTransfer?.setData('text/plain', currentExplorerPath || '/');
+          event.dataTransfer?.setDragImage(rootSummary, 12, 12);
+        });
+        rootSummary.addEventListener('dragend', () => {
+          draggedTreeEntry = null;
+          clearDropHints();
+        });
+        attachDropHandlers(rootSummary, currentExplorerPath);
+        rootSummary.addEventListener('contextmenu', (event) =>
+          openContextMenu(event, { type: 'directory', relativePath: currentExplorerPath, row: rootSummary })
+        );
+        const children = document.createElement('div');
+        children.className = 'lx-tree-children lx-tree-children--root';
+        renderEntries(children, payload.entries || []);
+        refreshExplorerPathPicker(payload.entries || []);
+        root.append(rootSummary, children);
+        treeRoot.innerHTML = '';
+        treeRoot.append(root);
+      } catch (error) {
+        treeRoot.innerHTML = `<p class="lx-tree-error">No se pudo cargar el explorador: ${escapeHtml(String(error))}</p>`;
+      } finally {
+        explorerPathTrigger.disabled = false;
+      }
+    };
+
+    const syntaxHighlightLine = (line) => {
+      const escaped = escapeHtml(line);
+      const highlighted = escaped.replace(
+        /(\/\/.*$)|\b(const|let|var|function|return|if|else|for|while|import|from|export|default|class|interface|type|async|await|new|try|catch|throw|extends|implements|switch|case|break|continue)\b|\b(\d+(?:\.\d+)?)\b/g,
+        (match, comment, keyword, number) => {
+          if (comment) return `<span class="lx-code-comment">${comment}</span>`;
+          if (keyword) return `<span class="lx-code-keyword">${keyword}</span>`;
+          if (number) return `<span class="lx-code-number">${number}</span>`;
+          return match;
+        }
+      );
+      return highlighted || '&nbsp;';
+    };
+
+    const renderCodeViewer = (content, truncated) => {
+      const lines = String(content || '').replaceAll('\r\n', '\n').split('\n');
+      const html = lines.map((line, index) => `<li><span class="lx-code-ln">${index + 1}</span><span class="lx-code-tx">${syntaxHighlightLine(line)}</span></li>`).join('');
+      const warn = truncated ? '<p class="lx-file-warning">Archivo truncado para vista previa. Usa "Abrir raw" para verlo completo.</p>' : '';
+      const extension = (String(filePathEl.textContent || '').split('.').pop() || 'txt').toUpperCase();
+      fileBodyEl.innerHTML = `${warn}<div class="lx-code-header"><span class="lx-code-badge">${extension}</span><button type="button" data-copy-code>Copiar</button></div><ol class="lx-code-lines">${html}</ol>`;
+    };
+
+    const setFileMeta = (payload) => {
+      filePathEl.textContent = payload.relativePath;
+      fileMetaEl.textContent = `${payload.kind.toUpperCase()} | ${payload.mime} | ${formatBytes(payload.size)} | ${new Date(payload.updatedAt).toLocaleString()}`;
+      if (payload.rawUrl) {
+        fileOpenEl.hidden = false;
+        fileOpenEl.href = new URL(payload.rawUrl, `${agentBaseUrl}/`).toString();
+      } else {
+        fileOpenEl.hidden = true;
+        fileOpenEl.href = '#';
+      }
+    };
+
+    fileBodyEl.addEventListener('click', async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const copyButton = target.closest('[data-copy-code]');
+      if (!copyButton) return;
+      const codeText = Array.from(fileBodyEl.querySelectorAll('.lx-code-tx'))
+        .map((lineEl) => lineEl.textContent ?? '')
+        .join('\n');
+      try {
+        await navigator.clipboard.writeText(codeText);
+        consoleStatusEl.textContent = 'Contenido copiado';
+      } catch {
+        consoleStatusEl.textContent = 'No se pudo copiar contenido';
+      }
+    });
+
+    const renderFilePreview = (payload) => {
+      currentFileStats = {
+        relativePath: payload.relativePath,
+        kind: payload.kind,
+        mime: payload.mime,
+        size: payload.size,
+        updatedAt: payload.updatedAt,
+        truncated: Boolean(payload.truncated),
+        rawUrl: payload.rawUrl || ''
+      };
+      setFileMeta(payload);
+      renderContextCards();
+      if (payload.kind === 'text') {
+        renderCodeViewer(payload.content || '', Boolean(payload.truncated));
+        return;
+      }
+      const rawHref = payload.rawUrl ? new URL(payload.rawUrl, `${agentBaseUrl}/`).toString() : '';
+      if (payload.kind === 'image') {
+        fileBodyEl.innerHTML = `<div class="lx-media-wrap"><img src="${rawHref}" alt="${escapeHtml(payload.relativePath)}" /></div>`;
+        return;
+      }
+      if (payload.kind === 'audio') {
+        fileBodyEl.innerHTML = `<div class="lx-media-wrap"><audio controls src="${rawHref}"></audio></div>`;
+        return;
+      }
+      if (payload.kind === 'video') {
+        fileBodyEl.innerHTML = `<div class="lx-media-wrap"><video controls src="${rawHref}"></video></div>`;
+        return;
+      }
+      fileBodyEl.innerHTML = `<div class="lx-file-binary"><p>Vista previa no disponible para este tipo de archivo.</p><a href="${rawHref}" target="_blank" rel="noreferrer noopener">Descargar / abrir archivo</a></div>`;
+    };
+
+    const TEXT_FILE_EXTENSIONS = new Set([
+      'txt', 'md', 'mdx', 'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs',
+      'json', 'jsonc', 'yml', 'yaml', 'xml', 'html', 'htm', 'css',
+      'scss', 'sass', 'less', 'astro', 'vue', 'svelte', 'py', 'rb',
+      'php', 'java', 'kt', 'go', 'rs', 'cs', 'cpp', 'c', 'h', 'hpp',
+      'sh', 'bash', 'zsh', 'ps1', 'env', 'ini', 'toml', 'lock', 'sql'
+    ]);
+    const isPlainTextPayload = (payload, fallbackPath = '') => {
+      if (!payload) return false;
+      const kind = String(payload.kind || '').toLowerCase();
+      if (kind === 'text') return true;
+
+      const mime = String(payload.mime || '').toLowerCase();
+      if (
+        mime.startsWith('text/') ||
+        mime.includes('json') ||
+        mime.includes('xml') ||
+        mime.includes('yaml') ||
+        mime.includes('javascript') ||
+        mime.includes('typescript') ||
+        mime.includes('markdown') ||
+        mime.includes('x-sh')
+      ) {
+        return true;
+      }
+
+      const relativePath = String(payload.relativePath || fallbackPath || '').trim().toLowerCase();
+      const extension = relativePath.includes('.') ? relativePath.split('.').pop() || '' : '';
+      if (TEXT_FILE_EXTENSIONS.has(extension)) return true;
+      if (relativePath.endsWith('.env') || relativePath.includes('/.env')) return true;
+      return false;
+    };
+
+    const confirmBinaryDownload = async (payload) => {
+      const filePath = String(payload?.relativePath || '');
+      const mime = String(payload?.mime || 'unknown');
+      const size = formatBytes(Number(payload?.size || 0));
+      const prompt = await askAction({
+        title: 'Archivo no textual',
+        message: `Este archivo no es texto plano.\n\n${filePath}\n${mime} | ${size}\n\n¿Deseas descargar/abrir el archivo?`,
+        confirmLabel: 'Descargar'
+      });
+      if (!prompt.confirmed) {
+        consoleStatusEl.textContent = 'Apertura cancelada';
+        return;
+      }
+      const rawHref = payload?.rawUrl ? new URL(payload.rawUrl, `${agentBaseUrl}/`).toString() : '';
+      if (!rawHref) {
+        consoleStatusEl.textContent = 'No hay URL de descarga disponible';
+        return;
+      }
+      window.open(rawHref, '_blank', 'noopener,noreferrer');
+      consoleStatusEl.textContent = 'Descarga abierta en nueva pestaña';
+    };
+
+    const loadFile = async (relativePath, rowButton = null, options = {}) => {
+      const openTextOnly = Boolean(options.openTextOnly);
+      const normalizedRequestedPath = normalizePath(relativePath);
+      if (rowButton) {
+        if (selectedFileRow) selectedFileRow.classList.remove('is-selected');
+        selectedFileRow = rowButton;
+        selectedFileRow.classList.add('is-selected');
+      }
+      fileBodyEl.innerHTML = '<p class="lx-file-empty">Cargando archivo...</p>';
+      try {
+        const url = new URL(fileEndpoint);
+        url.searchParams.set('path', normalizedRequestedPath);
+        const response = await fetch(url.toString());
+        const rawPayload = await response.json();
+        if (!response.ok || !rawPayload?.ok) throw new Error(rawPayload?.error || `HTTP ${response.status}`);
+        const payload = rawPayload?.file && typeof rawPayload.file === 'object'
+          ? { ...rawPayload.file, rawUrl: rawPayload.file.rawUrl || rawPayload.rawUrl || '' }
+          : rawPayload;
+        if (!payload.relativePath) payload.relativePath = normalizedRequestedPath;
+        if (!payload.mime) payload.mime = 'application/octet-stream';
+        if (openTextOnly && !isPlainTextPayload(payload, normalizedRequestedPath)) {
+          await confirmBinaryDownload(payload);
+          return;
+        }
+        void switchTab('file');
+        renderFilePreview(payload);
+        requestAnimationFrame(applyEditorPanelLayout);
+      } catch (error) {
+        currentFileStats = null;
+        renderContextCards();
+        fileBodyEl.innerHTML = `<p class="lx-file-error">No se pudo cargar: ${escapeHtml(String(error))}</p>`;
+      }
+    };
+
+    const setConsoleCwd = (relativePath) => {
+      currentConsoleCwd = normalizePath(relativePath);
+      updateConsoleCwdLabel();
+      consoleStatusEl.textContent = `CWD actualizado`;
+      notifyChatWorkspaceContext();
+    };
+    const findTreeDirectoryByPath = (relativePath) => {
+      const target = normalizePath(relativePath);
+      return Array.from(treeRoot.querySelectorAll('details.lx-tree-dir')).find(
+        (element) => normalizePath(element.dataset.path || '') === target
+      );
+    };
+    const waitFor = async (predicate, timeoutMs = 2500) => {
+      const startedAt = Date.now();
+      while (Date.now() - startedAt < timeoutMs) {
+        if (predicate()) return true;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      return false;
+    };
+    const ensureDirectoryLoaded = async (detailsEl) => {
+      if (detailsEl.dataset.loaded === 'true' || detailsEl.classList.contains('lx-tree-dir--root')) return true;
+      if (!detailsEl.open) detailsEl.open = true;
+      return await waitFor(() => detailsEl.dataset.loaded === 'true');
+    };
+    const revealDirectoryInTree = async (targetPath) => {
+      const normalizedTarget = normalizePath(targetPath);
+      const normalizedRoot = normalizePath(currentExplorerPath);
+      if (normalizedRoot && normalizedTarget !== normalizedRoot && !normalizedTarget.startsWith(`${normalizedRoot}/`)) {
+        return false;
+      }
+
+      const relativeFromRoot = normalizedRoot
+        ? normalizedTarget.slice(normalizedRoot.length).replace(/^\/+/, '')
+        : normalizedTarget;
+      const segments = relativeFromRoot ? relativeFromRoot.split('/').filter(Boolean) : [];
+
+      let currentPath = normalizedRoot;
+      let currentDir = findTreeDirectoryByPath(currentPath);
+      if (!currentDir) return false;
+      currentDir.open = true;
+
+      for (const segment of segments) {
+        const loaded = await ensureDirectoryLoaded(currentDir);
+        if (!loaded) return false;
+        currentPath = currentPath ? `${currentPath}/${segment}` : segment;
+        const nextDir = findTreeDirectoryByPath(currentPath);
+        if (!nextDir) return false;
+        nextDir.open = true;
+        currentDir = nextDir;
+      }
+
+      const targetSummary = currentDir.querySelector(':scope > .lx-tree-summary');
+      if (targetSummary) {
+        targetSummary.classList.add('is-highlight');
+        targetSummary.scrollIntoView({ block: 'nearest' });
+        window.setTimeout(() => targetSummary.classList.remove('is-highlight'), 1300);
+      }
+      return true;
+    };
+
+    const runFileAction = async (payload) => {
+      const response = await fetch(filesActionEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.ok) {
+        throw new Error(data?.error || `HTTP ${response.status}`);
+      }
+      return data;
+    };
+    const clearDropHints = () => {
+      treeRoot.querySelectorAll('.is-drop-target').forEach((entry) => entry.classList.remove('is-drop-target'));
+    };
+    const moveEntry = async (sourcePath, destinationDirectoryPath) => {
+      const source = normalizePath(sourcePath);
+      const destination = normalizePath(destinationDirectoryPath);
+      if (!source) return;
+      const sourceParent = source.split('/').slice(0, -1).join('/');
+      if (sourceParent === destination) return;
+      await runFileAction({
+        action: 'move-entry',
+        targetPath: source,
+        destinationPath: destination
+      });
+      await applyExplorerPath(currentExplorerPath);
+      consoleStatusEl.textContent = `Movido: ${source} → ${destination || '/'}`;
+    };
+    const attachDropHandlers = (element, destinationPath) => {
+      element.addEventListener('dragover', (event) => {
+        if (!draggedTreeEntry) return;
+        event.preventDefault();
+        element.classList.add('is-drop-target');
+      });
+      element.addEventListener('dragleave', () => element.classList.remove('is-drop-target'));
+      element.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        element.classList.remove('is-drop-target');
+        if (!draggedTreeEntry) return;
+        const sourcePath = String(draggedTreeEntry.relativePath || '');
+        const destination = normalizePath(destinationPath);
+        if (!sourcePath || sourcePath === destination) return;
+        if (draggedTreeEntry.type === 'directory' && (destination === sourcePath || destination.startsWith(`${sourcePath}/`))) {
+          consoleStatusEl.textContent = 'No puedes mover una carpeta dentro de sí misma';
+          return;
+        }
+        try {
+          await moveEntry(sourcePath, destination);
+        } catch (error) {
+          consoleStatusEl.textContent = `Error moviendo: ${String(error)}`;
+        } finally {
+          draggedTreeEntry = null;
+          clearDropHints();
+        }
+      });
+    };
+
+    shell.addEventListener('codex-chat-file-action', async (event) => {
+      const detail = event?.detail || {};
+      const action = String(detail.action || '').trim();
+      const targetPath = normalizePath(detail.path);
+
+      if (action === 'remove-chat-context') {
+        const removed = chatContextPaths.delete(targetPath || '.');
+        if (removed) {
+          notifyChatWorkspaceContext();
+          consoleStatusEl.textContent = 'Ruta removida de contexto chat';
+        }
+        return;
+      }
+
+      if (action === 'reveal-in-explorer') {
+        const looksFile = /\/?[^/]+\.[^/]+$/.test(targetPath);
+        const targetExplorerPath = looksFile ? targetPath.split('/').slice(0, -1).join('/') : targetPath;
+        const revealed = await revealDirectoryInTree(targetExplorerPath || currentExplorerPath || '');
+        if (layoutMode === 'tabs') void switchTab('explorer');
+        consoleStatusEl.textContent = revealed
+          ? `Carpeta abierta en explorer: ${joinWorkspacePath(targetExplorerPath || currentExplorerPath || '')}`
+          : `No se pudo abrir esa carpeta en el árbol actual`;
+        return;
+      }
+
+      if (!targetPath) return;
+
+      if (action === 'open-file') {
+        await loadFile(targetPath, null, { openTextOnly: true });
+        return;
+      }
+
+      if (action === 'use-console-path') {
+        const parentPath = targetPath.split('/').slice(0, -1).join('/');
+        setConsoleCwd(parentPath);
+        consoleCommandInput.value = targetPath;
+        setRightTab('console');
+        consoleCommandInput.focus();
+      }
+    });
+    window.addEventListener('codex-open-side-panel', (event) => {
+      const side = String(event?.detail?.side || '').toLowerCase();
+      if (side === 'right') {
+        setRightTab('detail');
+        if (isMobileViewport()) {
+          if (activeMobileDrawer === 'right') closeMobileDrawer();
+          else openMobileDrawer('right');
+        }
+        else if (layoutMode === 'tabs') void switchTab('context');
+        return;
+      }
+      if (side === 'left') {
+        if (isMobileViewport()) {
+          if (activeMobileDrawer === 'left') closeMobileDrawer();
+          else openMobileDrawer('left');
+        }
+        else if (layoutMode === 'tabs') void switchTab('explorer');
+      }
+    });
+    window.addEventListener('codex-open-main-tab', (event) => {
+      const nextTab = String(event?.detail?.tab || '').toLowerCase();
+      if (nextTab === 'chat' || nextTab === 'file') {
+        void switchTab(nextTab);
+      }
+    });
+
+    const openContextMenu = (event, targetInfo) => {
+      event.preventDefault();
+      event.stopPropagation();
+      contextTarget = targetInfo;
+      const isWorkspaceRoot = targetInfo.type === 'directory' && normalizePath(targetInfo.relativePath) === '';
+
+      for (const button of Array.from(contextMenu.querySelectorAll('button[data-cm-action]'))) {
+        const action = button.getAttribute('data-cm-action');
+        if (action === 'open') button.toggleAttribute('disabled', targetInfo.type !== 'file');
+        if (action === 'create-file') button.toggleAttribute('disabled', targetInfo.type !== 'directory');
+        if (action === 'rename' || action === 'delete') button.toggleAttribute('disabled', isWorkspaceRoot);
+      }
+
+      contextMenu.classList.add('is-open');
+      contextMenu.setAttribute('aria-hidden', 'false');
+      contextMenu.style.left = `${event.clientX}px`;
+      contextMenu.style.top = `${event.clientY}px`;
+    };
+
+    contextMenu.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const button = target.closest('button[data-cm-action]');
+      if (!button) return;
+
+      const action = button.getAttribute('data-cm-action');
+      if (!action || !contextTarget) return;
+      const selectedTarget = contextTarget;
+      hideContextMenu();
+      const contextPath = normalizePath(selectedTarget.relativePath);
+      const isWorkspaceRoot = selectedTarget.type === 'directory' && contextPath === '';
+
+      const resolveDestinationPath = (currentPath, requestedPath) => {
+        const current = normalizePath(currentPath);
+        const requested = normalizePath(requestedPath);
+        if (!requested) return '';
+        if (requested.includes('/')) return requested;
+        const parent = current.split('/').slice(0, -1).join('/');
+        return parent ? `${parent}/${requested}` : requested;
+      };
+
+      try {
+        if (action === 'copy-path') {
+          await navigator.clipboard.writeText(selectedTarget.relativePath || '.');
+          consoleStatusEl.textContent = 'Ruta copiada al portapapeles';
+          return;
+        }
+
+        if (action === 'set-cwd') {
+          const targetPath =
+            selectedTarget.type === 'directory'
+              ? contextPath
+              : contextPath.split('/').slice(0, -1).join('/');
+          setConsoleCwd(targetPath);
+          setRightTab('console');
+          return;
+        }
+
+        if (action === 'add-chat-context') {
+          chatContextPaths.add(contextPath || '.');
+          notifyChatWorkspaceContext();
+          consoleStatusEl.textContent = 'Ruta añadida a contexto de chat';
+          return;
+        }
+
+        if (action === 'create-file' && selectedTarget.type === 'directory') {
+          const createPrompt = await askAction({
+            title: 'Crear archivo',
+            message: `Carpeta destino: ${contextPath || '/'}`,
+            confirmLabel: 'Crear',
+            requireInput: true,
+            inputLabel: 'Nombre o ruta relativa',
+            defaultValue: 'nuevo-archivo.txt'
+          });
+          if (!createPrompt.confirmed) return;
+          await runFileAction({
+            action: 'create-file',
+            targetPath: contextPath,
+            name: createPrompt.value
+          });
+          await applyExplorerPath(currentExplorerPath);
+          consoleStatusEl.textContent = 'Archivo creado';
+          return;
+        }
+
+        if (action === 'rename') {
+          if (isWorkspaceRoot) {
+            consoleStatusEl.textContent = 'No se puede renombrar la carpeta raíz del workspace';
+            return;
+          }
+          const currentPath = contextPath;
+          const renamePrompt = await askAction({
+            title: `Renombrar ${selectedTarget.type === 'directory' ? 'carpeta' : 'archivo'}`,
+            message: `Actual: ${currentPath}`,
+            confirmLabel: 'Renombrar',
+            requireInput: true,
+            inputLabel: 'Nuevo nombre o ruta relativa',
+            defaultValue: currentPath.split('/').pop() || currentPath
+          });
+          if (!renamePrompt.confirmed) return;
+          const destinationPath = resolveDestinationPath(currentPath, renamePrompt.value);
+          if (!destinationPath || destinationPath === currentPath) return;
+          await runFileAction({
+            action: selectedTarget.type === 'directory' ? 'rename-directory' : 'rename-file',
+            targetPath: currentPath,
+            destinationPath
+          });
+          await applyExplorerPath(currentExplorerPath);
+          consoleStatusEl.textContent = 'Ruta renombrada';
+          return;
+        }
+
+        if (action === 'delete') {
+          if (isWorkspaceRoot) {
+            consoleStatusEl.textContent = 'No se puede eliminar la carpeta raíz del workspace';
+            return;
+          }
+          const deletionPrompt = await askAction({
+            title: `Eliminar ${selectedTarget.type === 'directory' ? 'carpeta' : 'archivo'}`,
+            message: `Esta acción no se puede deshacer.\n\n${contextPath || '.'}`,
+            confirmLabel: 'Eliminar'
+          });
+          if (!deletionPrompt.confirmed) return;
+          await runFileAction({
+            action: selectedTarget.type === 'directory' ? 'delete-directory' : 'delete-file',
+            targetPath: contextPath
+          });
+          await applyExplorerPath(currentExplorerPath);
+          consoleStatusEl.textContent = 'Elemento eliminado';
+          return;
+        }
+
+        if (action === 'open' && selectedTarget.type === 'file') {
+          if (isMobileViewport()) closeMobileDrawer();
+          await loadFile(contextPath, selectedTarget.row, { openTextOnly: true });
+        }
+      } catch (error) {
+        consoleStatusEl.textContent = `Acción falló: ${String(error)}`;
+      }
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (!contextMenu.classList.contains('is-open')) return;
+      if (contextMenu.contains(target)) return;
+      hideContextMenu();
+    });
+    document.addEventListener('contextmenu', (event) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (contextMenu.contains(target)) return;
+      hideContextMenu();
+    });
+    document.addEventListener('scroll', hideContextMenu, true);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') hideContextMenu();
+      if (event.key === 'Escape') closeMobileDrawer();
+    });
+
+    const renderEntries = (container, entries) => {
+      container.innerHTML = '';
+      for (const entry of entries) {
+        if (entry.type === 'directory') {
+          const details = document.createElement('details');
+          details.className = 'lx-tree-dir';
+          details.dataset.path = normalizePath(entry.relativePath);
+          const summary = document.createElement('summary');
+          summary.className = 'lx-tree-summary lx-tree-row';
+          summary.append(createNodeLabel(entry));
+          summary.draggable = true;
+          summary.addEventListener('dragstart', (event) => {
+            draggedTreeEntry = { type: 'directory', relativePath: entry.relativePath };
+            event.dataTransfer?.setData('text/plain', entry.relativePath);
+            event.dataTransfer?.setDragImage(summary, 12, 12);
+          });
+          summary.addEventListener('dragend', () => {
+            draggedTreeEntry = null;
+            clearDropHints();
+          });
+          attachDropHandlers(summary, entry.relativePath);
+          const children = document.createElement('div');
+          children.className = 'lx-tree-children';
+          children.innerHTML = '<p class="lx-tree-loading">Expandir para cargar...</p>';
+          details.append(summary, children);
+          details.addEventListener('toggle', async () => {
+            if (!details.open || details.dataset.loaded === 'true') return;
+            children.innerHTML = '<p class="lx-tree-loading">Cargando...</p>';
+            try {
+              const payload = await listEntries(entry.relativePath);
+              renderEntries(children, payload.entries || []);
+              details.dataset.loaded = 'true';
+            } catch (error) {
+              children.innerHTML = `<p class="lx-tree-error">Error: ${escapeHtml(String(error))}</p>`;
+            }
+          });
+          summary.addEventListener('contextmenu', (event) => openContextMenu(event, { ...entry, row: summary }));
+          container.append(details);
+          continue;
+        }
+
+        const file = document.createElement('button');
+        file.type = 'button';
+        file.className = 'lx-tree-file lx-tree-row';
+        file.dataset.path = entry.relativePath;
+        file.draggable = true;
+        file.append(createNodeLabel(entry));
+        file.addEventListener('dragstart', (event) => {
+          draggedTreeEntry = { type: 'file', relativePath: entry.relativePath };
+          event.dataTransfer?.setData('text/plain', entry.relativePath);
+          event.dataTransfer?.setDragImage(file, 12, 12);
+        });
+        file.addEventListener('dragend', () => {
+          draggedTreeEntry = null;
+          clearDropHints();
+        });
+        file.addEventListener('click', () => {
+          if (isMobileViewport()) closeMobileDrawer();
+          void loadFile(entry.relativePath, file, { openTextOnly: true });
+        });
+        file.addEventListener('contextmenu', (event) => openContextMenu(event, { ...entry, row: file }));
+        container.append(file);
+      }
+      if (entries.length === 0) container.innerHTML = '<p class="lx-tree-loading">Carpeta vacia</p>';
+    };
+
+    const renderConsoleEntries = (entries) => {
+      const useDollar = currentRuntimeShell === 'linux' || currentRuntimeShell === 'ubuntu' || currentRuntimeShell === 'debian';
+      const prompt = `<p class="lx-console-prompt">${escapeHtml(joinWorkspacePath(currentConsoleCwd))}${useDollar ? ' $' : ' >'}</p>`;
+      const pending = pendingCommand
+        ? `<article class="lx-console-entry lx-console-entry--pending"><header><p class="lx-console-command">$ ${escapeHtml(pendingCommand.command)}</p><p class="lx-console-meta"><span>${escapeHtml(joinWorkspacePath(currentConsoleCwd))}</span><span class="ok">running...</span></p></header></article>`
+        : '';
+      if (!entries.length) {
+        consoleHistoryEl.innerHTML = `${prompt}${pending}<p class="lx-console-empty">No hay comandos ejecutados.</p>`;
+        return;
+      }
+      consoleHistoryEl.innerHTML = prompt + pending + entries.map((entry) => {
+        const codeClass = entry.exitCode === 0 ? 'ok' : 'fail';
+        const stdout = escapeHtml(entry.stdout || '');
+        const stderr = escapeHtml(entry.stderr || '');
+        return `<article class="lx-console-entry"><header><p class="lx-console-command">$ ${escapeHtml(entry.command)}</p><p class="lx-console-meta"><span>${escapeHtml(entry.cwd)}</span><span class="${codeClass}">exit ${entry.exitCode === null ? 'null' : entry.exitCode}</span><span>${entry.timedOut ? 'timeout' : 'ok'}</span></p></header>${stdout ? `<pre class="lx-console-out">${stdout}</pre>` : ''}${stderr ? `<pre class="lx-console-err">${stderr}</pre>` : ''}</article>`;
+      }).join('');
+      renderContextCards();
+    };
+
+    const loadConsoleHistory = async () => {
+      try {
+        const response = await fetch(consoleHistoryEndpoint);
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+        consoleEntries = payload.entries || [];
+        renderConsoleEntries(consoleEntries);
+      } catch (error) {
+        consoleHistoryEl.innerHTML = `<p class="lx-file-error">No se pudo cargar historial: ${escapeHtml(String(error))}</p>`;
+      }
+    };
+
+    runtimeShellSelect.addEventListener('change', () => {
+      currentRuntimeShell = normalizeRuntimeShell(runtimeShellSelect.value);
+      globalConfigStatus.textContent = 'Entorno actualizado.';
+      renderConsoleEntries(consoleEntries);
+      renderContextCards();
+      notifyChatWorkspaceContext();
+    });
+
+    consoleForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const command = String(consoleCommandInput.value || '').trim();
+      if (!command) return;
+      const selectedShell = currentRuntimeShell;
+
+      setRightTab('console');
+      consoleStatusEl.textContent = 'Ejecutando comando...';
+      pendingCommand = { command };
+      renderConsoleEntries(consoleEntries);
+      try {
+        const response = await fetch(consoleExecEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command, cwd: currentConsoleCwd || undefined, shell: selectedShell })
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+
+        pendingCommand = null;
+        consoleEntries = [payload.entry, ...consoleEntries].slice(0, 120);
+        renderConsoleEntries(consoleEntries);
+        consoleStatusEl.textContent = `Ejecutado (exit ${payload.entry.exitCode === null ? 'null' : payload.entry.exitCode})`;
+        consoleCommandInput.value = '';
+        currentConsoleCwd = toRelativeCwd(payload.entry.cwd || currentConsoleCwd);
+        updateConsoleCwdLabel();
+        await loadConsoleHistory();
+      } catch (error) {
+        pendingCommand = null;
+        renderConsoleEntries(consoleEntries);
+        consoleStatusEl.textContent = `Error: ${String(error)}`;
+      }
+    });
+
+    consoleCommandInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      event.preventDefault();
+      if (String(consoleCommandInput.value || '').trim().length === 0) return;
+      consoleForm.requestSubmit();
+    });
+
+    const renderLogs = () => {
+      if (!logsState.entries.length) {
+        logsBodyEl.innerHTML = '<p class="lx-console-empty">No hay logs en la fecha seleccionada.</p>';
+        renderContextCards();
+        return;
+      }
+      logsBodyEl.innerHTML = logsState.entries
+        .map((entry) => {
+          const badgeClass =
+            entry.level === 'error' ? 'is-error' : entry.level === 'warn' ? 'is-warn' : 'is-info';
+          const meta = entry.meta ? `<pre>${escapeHtml(JSON.stringify(entry.meta, null, 2))}</pre>` : '';
+          return `<article class="lx-log-entry"><header><p class="lx-log-main"><span class="lx-log-badge ${badgeClass}">${escapeHtml(entry.level)}</span><strong>${escapeHtml(entry.scope)}</strong><span>${escapeHtml(formatWhen(entry.timestamp))}</span></p><p class="lx-log-message">${escapeHtml(entry.message)}</p></header>${meta}</article>`;
+        })
+        .join('');
+      renderContextCards();
+    };
+
+    const syncLogsDateOptions = () => {
+      const options = logsState.availableDates.length ? logsState.availableDates : [logsState.date];
+      logsDateEl.innerHTML = options
+        .map((day) => `<option value="${escapeHtml(day)}"${day === logsState.date ? ' selected' : ''}>${escapeHtml(day)}</option>`)
+        .join('');
+    };
+
+    const loadLogs = async (date = '') => {
+      const url = new URL(logsEndpoint);
+      if (date) url.searchParams.set('date', date);
+      logsBodyEl.innerHTML = '<p class="lx-console-empty">Cargando logs...</p>';
+      try {
+        const response = await fetch(url.toString());
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+        logsState = {
+          date: payload.date || date || logsState.date,
+          availableDates: Array.isArray(payload.availableDates) ? payload.availableDates : [],
+          entries: Array.isArray(payload.entries) ? payload.entries : []
+        };
+        syncLogsDateOptions();
+        renderLogs();
+      } catch (error) {
+        logsBodyEl.innerHTML = `<p class="lx-file-error">No se pudo cargar logs: ${escapeHtml(String(error))}</p>`;
+      }
+    };
+
+    const clearLogs = async (date = '') => {
+      const url = new URL(logsEndpoint);
+      if (date) url.searchParams.set('date', date);
+      try {
+        const response = await fetch(url.toString(), { method: 'DELETE' });
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+        await loadLogs(date || '');
+        consoleStatusEl.textContent = date ? 'Logs del dia limpiados' : 'Todos los logs limpiados';
+      } catch (error) {
+        consoleStatusEl.textContent = `Error limpiando logs: ${String(error)}`;
+      }
+    };
+
+    logsDateEl.addEventListener('change', () => {
+      const selected = String(logsDateEl.value || '').trim();
+      if (!selected) return;
+      void loadLogs(selected);
+    });
+    logsRefreshButton.addEventListener('click', () => void loadLogs(logsState.date));
+    logsClearDayButton.addEventListener('click', () => void clearLogs(logsState.date));
+    logsClearAllButton.addEventListener('click', () => void clearLogs(''));
+
+    const chatLogEl = shell.querySelector('[data-chat-log]');
+    const chatStatusEl = shell.querySelector('[data-chat-status]');
+    const recalcChatStats = () => {
+      if (!chatLogEl) return;
+      const messages = Array.from(chatLogEl.querySelectorAll('.cw-msg'));
+      let userMessages = 0;
+      let assistantMessages = 0;
+      let inputTokens = 0;
+      let outputTokens = 0;
+      for (const message of messages) {
+        const roleEl = message.querySelector('.cw-msg-role');
+        const contentEl = message.querySelector('.cw-msg-body');
+        const role = String(roleEl?.textContent || '').trim().toLowerCase();
+        const content = String(contentEl?.textContent || '');
+        if (role === 'user') {
+          userMessages += 1;
+          inputTokens += estimateTokens(content);
+        } else {
+          assistantMessages += 1;
+          outputTokens += estimateTokens(content);
+        }
+      }
+      chatStats = {
+        userMessages,
+        assistantMessages,
+        inputTokens,
+        outputTokens,
+        status: chatStatusEl ? String(chatStatusEl.textContent || 'Estado: idle') : 'Estado: idle'
+      };
+      renderContextCards();
+    };
+    if (chatLogEl) {
+      const observer = new MutationObserver(() => recalcChatStats());
+      observer.observe(chatLogEl, { childList: true, subtree: true, characterData: true });
+    }
+    if (chatStatusEl) {
+      const statusObserver = new MutationObserver(() => recalcChatStats());
+      statusObserver.observe(chatStatusEl, { childList: true, subtree: true, characterData: true });
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const editorResizeObserver = new ResizeObserver(() => applyEditorPanelLayout());
+      editorResizeObserver.observe(filePanelEl);
+      editorResizeObserver.observe(editorChatForm);
+      editorResizeObserver.observe(fileBodyEl);
+    }
+
+    const init = async () => {
+      hideContextMenu();
+      try {
+        const saved = JSON.parse(localStorage.getItem(RESIZE_STORAGE_KEY) || '{}');
+        setColumnSizes(clampColumnSizes({ left: Number(saved.left) || 290, right: Number(saved.right) || 260 }), false);
+      } catch {
+        setColumnSizes({ left: 290, right: 260 }, false);
+      }
+      const isWindows = /windows/i.test(navigator.userAgent);
+      currentRuntimeShell = isWindows ? 'windows' : 'linux';
+      runtimeShellSelect.value = currentRuntimeShell;
+      dispatchGlobalRuntimeConfig();
+      setLayoutMode('columns');
+      syncMobileMainButton();
+      await applyExplorerPath(currentExplorerPath);
+      await loadGlobalConfig(currentExplorerPath || '/').catch((error) => {
+        globalConfigStatus.textContent = `No se pudo cargar config: ${String(error)}`;
+      });
+      recalcChatStats();
+      await loadConsoleHistory();
+      await loadLogs(logsState.date);
+      renderContextCards();
+      syncMobileDrawer();
+      requestAnimationFrame(applyEditorPanelLayout);
+    };
+
+    void init();
+  })();
+</script>
+
+<style>
+  :global(:root) {
+    --docs-light-container-border: rgb(69 104 252 / 33%);
+    --ui-bg-soft: #f8fbff;
+    --ui-border: rgba(69, 104, 252, 0.26);
+    --ui-shadow: 0 12px 28px rgba(28, 42, 65, 0.08);
+  }
+
+  .docs-layout { min-height: 100svh; color: #0f172a; font-family: "Space Grotesk", "Noto Sans", system-ui, sans-serif; background: linear-gradient(180deg, #f6f9ff 0%, #f4f6fb 100%); }
+  .docs-shell { --lx-left-width: 290px; --lx-right-width: 260px; width: 100%; min-height: 100svh; height: 100svh; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(220px, var(--lx-left-width)) 10px minmax(0, 1fr) 10px minmax(220px, var(--lx-right-width)); gap: 0; align-items: stretch; }
+  .lx-resizer { position: relative; align-self: stretch; min-height: 100svh; border-radius: 0; background: transparent; cursor: col-resize; touch-action: none; }
+  .lx-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 2px; background: linear-gradient(180deg, rgba(107,114,128,.15), rgba(75,85,99,.3), rgba(107,114,128,.15)); border-radius: 999px; transition: background-color 180ms ease, box-shadow 180ms ease; }
+  .lx-resizer:hover::before, .lx-resizer:focus-visible::before { background: linear-gradient(180deg, rgba(156,163,175,.28), rgba(107,114,128,.52), rgba(156,163,175,.28)); box-shadow: 0 0 0 2px rgba(107,114,128,.2); }
+  .lx-resizer:focus-visible { outline: none; }
+  :global(body.lx-resizing) { cursor: col-resize !important; user-select: none; }
+  .docs-sidebar, .docs-rightbar { position: sticky; top: 0; align-self: start; height: 100svh; border: 1px solid var(--docs-light-container-border); border-left: 0; border-right: 0; border-radius: 0; background: rgba(255, 255, 255, 0.84); padding: 0.9rem; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; box-shadow: none; min-width: 0; overflow: hidden; }
+  .docs-sidebar { max-height: 100svh; }
+  [data-tree-host], [data-context-host] { min-height: 0; height: 100%; overflow: auto; }
+  .docs-sidebar-title { margin: 0; font-size: 0.71rem; letter-spacing: 0.07em; text-transform: uppercase; color: #64748b; }
+  .lx-sidebar-pane { min-height: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.8rem; }
+  .lx-sidebar-pane--settings { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .lx-sidebar-pane[hidden] { display: none !important; }
+  .lx-sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; }
+  .lx-sidebar-head--settings { justify-content: flex-start; gap: 0.5rem; }
+  .lx-sidebar-actions { display: inline-flex; align-items: center; gap: 0.36rem; }
+  .lx-sidebar-config-trigger { width: 1.85rem; height: 1.85rem; font-size: 0.9rem; flex: 0 0 auto; }
+  .lx-sidebar-back { width: 1.85rem; height: 1.85rem; font-size: 1rem; line-height: 1; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .lx-global-config-controls { border: 1px solid #303744; border-radius: 0.7rem; background: #171b22; padding: 0.65rem; display: grid; gap: 0.55rem; align-content: start; overflow: auto; }
+  .lx-global-config-controls label { display: grid; gap: 0.24rem; font-size: 0.76rem; color: #9ca3af; }
+  .lx-global-config-controls select { appearance: none; width: 100%; border-radius: 0.55rem; border: 1px solid #323946; background: #0d1016; color: #e5e7eb; padding: 0.5rem 0.62rem; font: 500 0.82rem/1.2 "Space Grotesk", "Noto Sans", system-ui, sans-serif; }
+  .lx-global-config-controls select:focus { outline: none; border-color: #596174; box-shadow: 0 0 0 2px rgba(107, 114, 128, 0.2); }
+  .lx-global-config-toggle { display: inline-flex !important; align-items: center; gap: 0.4rem; font-size: 0.8rem !important; color: #d1d5db !important; }
+  .lx-global-config-toggle input { width: 0.95rem; height: 0.95rem; margin: 0; }
+  .lx-global-config-actions { border: 1px solid #303744; border-radius: 0.7rem; background: #171b22; padding: 0.65rem; display: grid; gap: 0.55rem; align-content: start; }
+  .lx-global-config-actions p { margin: 0; color: #9ca3af; font-size: 0.8rem; overflow-wrap: anywhere; word-break: break-word; }
+  .lx-right-toolbar { display: grid; gap: 0.42rem; }
+  .lx-right-toolbar-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .lx-explorer-path-label { display: grid; gap: 0.24rem; font-size: 0.72rem; color: #475569; }
+  .lx-explorer-path-picker { position: relative; }
+  .lx-explorer-path-input { width: 100%; border: 1px solid #d1d5db; border-radius: 0.55rem; background: #fff; color: #111827; padding: 0.46rem 0.58rem; font: 500 0.8rem/1.3 "JetBrains Mono", "Consolas", monospace; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+  .lx-explorer-path-trigger {
+    text-align: left;
+    cursor: pointer;
+    padding-right: 1.7rem;
+    position: relative;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .lx-explorer-path-trigger[aria-expanded='true'] {
+    border-color: rgba(96, 165, 250, 0.48);
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.18);
+  }
+  .lx-explorer-path-trigger::after {
+    content: '';
+    position: absolute;
+    right: 0.62rem;
+    top: 50%;
+    width: 0.44rem;
+    height: 0.44rem;
+    border-right: 2px solid #64748b;
+    border-bottom: 2px solid #64748b;
+    transform: translateY(-65%) rotate(45deg);
+    transition: transform 160ms ease;
+    pointer-events: none;
+  }
+  .lx-explorer-path-trigger[aria-expanded='true']::after {
+    transform: translateY(-35%) rotate(-135deg);
+  }
+  .lx-explorer-path-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 0.32rem);
+    border: 1px solid #3a465a;
+    border-radius: 0.62rem;
+    background: #0f1520;
+    box-shadow: 0 12px 30px rgba(2, 8, 23, 0.6);
+    max-height: min(46svh, 320px);
+    overflow: auto;
+    z-index: 25;
+    padding: 0.3rem;
+    display: grid;
+    gap: 0.22rem;
+  }
+  .lx-explorer-path-menu[hidden] {
+    display: none !important;
+  }
+  :global(.lx-explorer-path-option) {
+    width: 100%;
+    border: 0;
+    border-radius: 0.42rem;
+    background: #151d2b;
+    color: #e5e7eb;
+    text-align: left;
+    padding: 0.42rem 0.52rem;
+    font: 500 0.78rem/1.25 "JetBrains Mono", "Consolas", monospace;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  :global(.lx-explorer-path-option:hover) {
+    background: #1f2a3b;
+    color: #f8fafc;
+  }
+  :global(.lx-explorer-path-option:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .lx-explorer-path-input:focus { outline: none; border-color: #94a3b8; box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.2); }
+
+  .docs-main { border: 1px solid var(--docs-light-container-border); border-left: 0; border-right: 0; border-radius: 0; background: #fff; padding: 0.8rem; box-shadow: none; min-width: 0; min-height: 0; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.7rem; overflow: hidden; }
+  .lx-main-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+  .lx-layout-switch { display: inline-flex; align-items: center; gap: 0.38rem; }
+  .lx-layout-switch .ui-button { padding: 0.42rem 0.62rem; font-size: 0.76rem; }
+  .lx-layout-switch .ui-button.is-active { border-color: rgba(37, 99, 235, 0.4); background: rgba(37, 99, 235, 0.08); }
+  .lx-config-trigger { width: 2.1rem; height: 2.1rem; padding: 0; font-size: 1rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .lx-content-tabs, .lx-right-tabs { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.75rem; padding: 0.22rem; background: #f8fbff; width: max-content; max-width: 100%; }
+  .lx-content-tab, .lx-right-tab { border: 1px solid transparent; background: transparent; color: #334155; border-radius: 0.56rem; padding: 0.42rem 0.72rem; font: 600 0.82rem/1 "Space Grotesk", "Noto Sans", system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 0.38rem; }
+  .lx-content-tab.is-active, .lx-right-tab.is-active { background: #fff; border-color: rgba(37, 99, 235, 0.24); color: #0f172a; }
+  .lx-tab-icon { width: 0.92rem; height: 0.92rem; line-height: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .lx-tab-icon :global(svg) { width: 100%; height: 100%; display: block; }
+  .lx-panel { min-height: 0; height: 100%; display: none; overflow: hidden; }
+  .lx-panel.is-active { display: flex; flex-direction: column; min-height: 0; }
+  .lx-panel[data-panel='chat'].is-active {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  :global(.lx-panel[data-panel='chat'] .cw-chat-shell) {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    align-self: stretch;
+  }
+  :global(.lx-panel[data-panel='chat'] .cw-chat-main) {
+    height: 100%;
+    min-height: 0;
+  }
+  .lx-inline-panel { border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.85rem; background: #fff; padding: 0.72rem; min-height: 0; height: 100%; overflow: auto; }
+
+  .docs-layout[data-layout='tabs'] .docs-shell { grid-template-columns: minmax(0, 1fr); }
+  .docs-layout[data-layout='tabs'] .docs-sidebar,
+  .docs-layout[data-layout='tabs'] .docs-rightbar,
+  .docs-layout[data-layout='tabs'] .lx-resizer { display: none; }
+
+  .lx-skeleton-line {
+    position: relative;
+    overflow: hidden;
+    color: transparent !important;
+    border-radius: 0.5rem;
+    background: linear-gradient(90deg, rgba(226,232,240,0.8) 0%, rgba(241,245,249,0.9) 50%, rgba(226,232,240,0.8) 100%);
+    background-size: 220% 100%;
+    animation: lx-skeleton-shimmer 1.2s ease-in-out infinite;
+    min-height: 1rem;
+  }
+
+  :global(.lx-tree-root){ display:grid; gap:.14rem; font-size:.84rem; line-height:1.45; color:#0f172a; align-content:start; }
+  :global(.lx-tree-dir){ display:grid; gap:.12rem; position:relative; align-content:start; }
+  :global(.lx-tree-row){ position:relative; }
+  :global(.lx-tree-summary){ list-style:none; display:flex; align-items:center; gap:.34rem; border-radius:.42rem; min-height:1.55rem; padding:.16rem .24rem .16rem .08rem; cursor:pointer; }
+  :global(.lx-tree-summary::-webkit-details-marker){ display:none; }
+  :global(.lx-tree-summary::before){ content:''; width:0; height:0; border-top:4px solid transparent; border-bottom:4px solid transparent; border-left:6px solid #475569; margin-right:.1rem; }
+  :global(.lx-tree-dir[open] > .lx-tree-summary::before){ border-top:6px solid #475569; border-right:4px solid transparent; border-left:4px solid transparent; border-bottom:0; }
+  :global(.lx-tree-summary:hover), :global(.lx-tree-file:hover){ background:rgba(148,163,184,.12); }
+  :global(.lx-tree-summary.is-highlight){ background: rgba(148,163,184,.2); outline: 1px solid rgba(148,163,184,.5); }
+  :global(.lx-tree-dir--root > .lx-tree-summary){ font-weight:650; }
+  :global(.lx-tree-children){ margin-left:.7rem; padding-left:.68rem; border-left:1px solid rgba(148,163,184,.34); display:grid; gap:.06rem; }
+  :global(.lx-tree-children--root){
+    margin-left:.7rem;
+    padding-left:.68rem;
+    border-left:1px solid rgba(148,163,184,.34);
+  }
+  :global(.lx-tree-children > .lx-tree-row::before){ content:''; position:absolute; left:-.68rem; top:.78rem; width:.68rem; border-top:1px solid rgba(148,163,184,.34); }
+  :global(.lx-tree-children > .lx-tree-row:last-child::after){ content:''; position:absolute; left:-.68rem; top:.78rem; bottom:-.24rem; width:1px; background:rgba(255,255,255,.84); }
+  :global(.lx-tree-file){ width:100%; border:0; border-radius:.42rem; min-height:1.55rem; padding:.15rem .2rem .15rem .9rem; display:flex; align-items:center; text-align:left; cursor:pointer; background:transparent; color:inherit; }
+  :global(.lx-tree-file.is-selected){ background:rgba(37,99,235,.16); outline:1px solid rgba(37,99,235,.28); }
+  :global(.lx-tree-summary.is-drop-target), :global(.lx-tree-file.is-drop-target){ background: rgba(134, 142, 155, 0.22); outline: 1px solid rgba(156, 163, 175, 0.42); }
+  :global(.lx-node-label){ display:inline-flex; align-items:center; gap:.42rem; min-width:0; }
+  :global(.lx-node-name){ color:#334155; font-size:.84rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  :global(.lx-node-icon){ width:.8rem; height:.8rem; border-radius:.2rem; display:inline-block; border:1px solid rgba(148,163,184,.42); background:#e2e8f0; }
+  :global(.lx-icon--folder){ background:#fbbf24; border-color:#d97706; }
+  :global(.lx-icon--ts){ background:#2563eb; border-color:#1d4ed8; }
+  :global(.lx-icon--js){ background:#f59e0b; border-color:#d97706; }
+  :global(.lx-icon--json){ background:#8b5cf6; border-color:#7c3aed; }
+  :global(.lx-icon--md){ background:#0ea5e9; border-color:#0284c7; }
+  :global(.lx-icon--astro){ background:#fb7185; border-color:#e11d48; }
+  :global(.lx-icon--css){ background:#0ea5e9; border-color:#0369a1; }
+  :global(.lx-icon--yaml){ background:#14b8a6; border-color:#0f766e; }
+  :global(.lx-icon--env){ background:#22c55e; border-color:#15803d; }
+  :global(.lx-icon--img){ background:#f97316; border-color:#c2410c; }
+  :global(.lx-icon--video){ background:#f43f5e; border-color:#be123c; }
+  :global(.lx-icon--audio){ background:#14b8a6; border-color:#0f766e; }
+  :global(.lx-tree-loading), :global(.lx-tree-error){ margin:0; font-size:.78rem; color:#64748b; padding:.24rem .3rem; }
+
+  .lx-file-header { display: none; }
+  .lx-file-path,.lx-file-meta { margin: 0; }
+  .lx-file-path { color: #0f172a; font-weight: 600; word-break: break-word; }
+  .lx-file-meta { margin-top: 0.2rem; color: #475569; font-size: 0.81rem; }
+  .lx-file-open { text-decoration: none; font-size: 0.8rem; border: 1px solid rgba(37, 99, 235, 0.3); padding: 0.35rem 0.54rem; border-radius: 0.5rem; color: #1d4ed8; background: #fff; }
+  .lx-panel[data-panel='file'].is-active { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.56rem; min-height: 0; height: 100%; }
+  .lx-file-body { margin-top: 0; border: 1px solid rgba(12,24,58,.22); border-radius: 0.82rem; background: #070f22; color: #dbeafe; min-height: 0; height: 100%; overflow: auto; box-shadow: inset 0 1px 0 rgba(148,163,184,.08); }
+  .lx-editor-chat-composer { margin-top: 0; border: 1px solid #303744; border-radius: 0.76rem; background: #171b22; padding: 0.54rem; display: grid; gap: 0.5rem; }
+  .lx-editor-chat-composer textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid #323946; border-radius: 0.62rem; background: #0d1016; color: #e5e7eb; padding: 0.62rem 0.68rem; font: 500 0.93rem/1.42 var(--font-body, "Space Grotesk", "Noto Sans", system-ui, sans-serif); }
+  .lx-editor-chat-composer textarea::placeholder { color: #9ca3af; }
+  .lx-editor-chat-composer textarea:focus { outline: none; border-color: #4f7cc7; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+  .lx-editor-chat-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.46rem; min-width: 0; }
+  .lx-editor-chat-tools { display: inline-flex; align-items: center; gap: 0.36rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .lx-editor-chat-tools::-webkit-scrollbar { display: none; }
+  .lx-editor-chat-tool { border: 1px solid #323946; background: #10141b; color: #cbd5e1; border-radius: 999px; padding: 0.34rem 0.56rem; font: 600 0.74rem/1 var(--font-body, "Space Grotesk", "Noto Sans", system-ui, sans-serif); display: inline-flex; align-items: center; gap: 0.3rem; }
+  .lx-editor-chat-tool--chat { color: #dbeafe; border-color: rgba(96, 165, 250, 0.36); background: rgba(30, 64, 175, 0.26); }
+  .lx-editor-chat-tool--accent { color: #93c5fd; border-color: rgba(96, 165, 250, 0.36); background: rgba(30, 58, 138, 0.24); }
+  .lx-editor-chat-send { width: 2.05rem; height: 2.05rem; border-radius: 999px; padding: 0; border: 1px solid #596174; background: #3f4756; color: #f3f4f6; display: inline-flex; align-items: center; justify-content: center; }
+  .lx-editor-chat-send:hover { background: #4b5563; border-color: #6b7280; }
+  .lx-code-header { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .56rem .72rem; border-bottom: 1px solid rgba(148,163,184,.22); background: linear-gradient(180deg, rgba(12,19,40,.98), rgba(10,16,33,.95)); backdrop-filter: blur(7px); }
+  .lx-code-badge { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(148,163,184,.26); padding: .2rem .52rem; color: rgba(203,213,225,.92); background: rgba(30,41,59,.36); font-size: .66rem; font-weight: 650; letter-spacing: .08em; line-height: 1; text-transform: uppercase; }
+  .lx-code-header button { display: inline-flex; align-items: center; gap: .3rem; border-radius: .46rem; border: 1px solid rgba(148,163,184,.25); background: rgba(15,23,42,.55); color: rgba(226,232,240,.95); padding: .28rem .52rem; font-size: .72rem; line-height: 1; cursor: pointer; transition: border-color 170ms ease, color 170ms ease, background-color 170ms ease; }
+  .lx-code-header button:hover { border-color: rgba(96,165,250,.5); color: #f8fafc; background: rgba(30,58,138,.34); }
+  .lx-file-empty,.lx-file-error { margin: 0; padding: 0.85rem; color: #e2e8f0; }
+  .lx-file-error { color: #fecaca; }
+  .lx-file-warning { margin: 0; padding: 0.65rem 0.8rem; background: rgba(245, 158, 11, 0.13); color: #fcd34d; border-bottom: 1px solid rgba(245, 158, 11, 0.28); font-size: 0.8rem; }
+  .lx-code-lines { margin: 0; list-style: none; padding: .64rem 0 .74rem; font: 500 .8rem/1.48 "JetBrains Mono", "Consolas", monospace; color: #e2e8f0; }
+  .lx-code-lines li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); align-items: start; min-width: 0; }
+  .lx-code-lines li:hover { background: rgba(148, 163, 184, 0.06); }
+  .lx-code-ln { user-select: none; text-align: right; padding: 0 .62rem 0 .42rem; border-right: 1px solid rgba(148,163,184,.24); color: rgba(148,163,184,.76); }
+  .lx-code-tx { display: block; padding: 0 .92rem; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: #dbeafe; }
+  .lx-code-keyword { color: #93c5fd; font-weight: 700; }
+  .lx-code-number { color: #fca5a5; }
+  .lx-code-comment { color: #7dd3fc; font-style: italic; opacity: .9; }
+  .lx-media-wrap { padding: 1rem; }
+  .lx-media-wrap img,.lx-media-wrap video,.lx-media-wrap audio { max-width: 100%; display: block; }
+  .lx-file-binary { padding: 1rem; color: #e2e8f0; display: grid; gap: 0.6rem; }
+  .lx-file-binary a { color: #93c5fd; text-decoration: none; }
+
+  .lx-console-history { border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.76rem; background: #0b1020; color: #dbeafe; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 0.72rem; display: grid; gap: 0.7rem; }
+  .lx-console-entry { border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 0.6rem; background: rgba(15, 23, 42, 0.55); overflow: hidden; }
+  .lx-console-entry--pending { border-color: rgba(134,239,172,.55); background: rgba(22, 101, 52, 0.12); }
+  .lx-console-entry header { padding: 0.55rem 0.65rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+  .lx-console-command,.lx-console-meta { margin: 0; }
+  .lx-console-command { font: 600 0.79rem/1.4 "JetBrains Mono", "Consolas", monospace; color: #bfdbfe; }
+  .lx-console-meta { margin-top: 0.12rem; display: inline-flex; gap: 0.5rem; flex-wrap: wrap; font-size: 0.74rem; color: #94a3b8; }
+  .lx-console-meta .ok { color: #86efac; }
+  .lx-console-meta .fail { color: #fca5a5; }
+  .lx-console-out,.lx-console-err { margin: 0; padding: 0.6rem 0.65rem; max-height: 220px; overflow: auto; font: 500 0.76rem/1.45 "JetBrains Mono", "Consolas", monospace; white-space: pre-wrap; }
+  .lx-console-out { color: #dbeafe; background: rgba(15, 23, 42, 0.6); }
+  .lx-console-err { color: #fecaca; background: rgba(127, 29, 29, 0.22); }
+  .lx-console-empty { margin: 0; color: #94a3b8; font-size: 0.82rem; }
+  .lx-console-prompt { margin: 0; color: #93c5fd; font: 600 .8rem/1.35 "JetBrains Mono", "Consolas", monospace; border: 1px dashed rgba(147,197,253,.3); border-radius: .46rem; padding: .45rem .52rem; background: rgba(15,23,42,.38); }
+  .lx-console-form { margin-top: 0.6rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.76rem; padding: 0.75rem; background: #f8fbff; display: grid; gap: 0.58rem; flex: 0 0 auto; }
+  .lx-console-form label { display: grid; gap: 0.22rem; font-size: 0.78rem; color: #334155; }
+  .lx-console-form input, .lx-console-form select, .lx-logs-head select {
+    width: 100%;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #111827;
+    border-radius: 0.55rem;
+    padding: 0.48rem 0.62rem;
+    font: 500 0.82rem/1.3 "JetBrains Mono", "Consolas", monospace;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  .lx-console-form select, .lx-logs-head select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%); background-position: calc(100% - 16px) calc(50% - 2px), calc(100% - 11px) calc(50% - 2px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 1.7rem; }
+  .lx-console-cwd { margin: 0; border: 1px dashed rgba(148,163,184,.5); border-radius: .54rem; padding: .49rem .58rem; font: 500 .8rem/1.35 "JetBrains Mono", "Consolas", monospace; color: #334155; background: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lx-console-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+  .lx-console-status { margin: 0; color: #475569; font-size: 0.79rem; }
+  .lx-logs-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.6rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.76rem; padding: 0.7rem; background: #f8fbff; }
+  .lx-logs-head label { display: grid; gap: 0.22rem; font-size: 0.78rem; color: #334155; min-width: 170px; }
+  .lx-logs-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .lx-logs-body { margin-top: 0.6rem; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.76rem; background: #0b1020; color: #dbeafe; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 0.72rem; display: grid; gap: 0.7rem; }
+  .lx-log-entry { border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 0.6rem; background: rgba(15, 23, 42, 0.55); overflow: hidden; }
+  .lx-log-entry header { padding: 0.55rem 0.65rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2); display: grid; gap: 0.35rem; }
+  .lx-log-main { margin: 0; display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font: 600 0.78rem/1.4 "JetBrains Mono", "Consolas", monospace; color: #bfdbfe; }
+  .lx-log-message { margin: 0; font-size: 0.8rem; color: #e2e8f0; }
+  .lx-log-entry pre { margin: 0; padding: 0.6rem 0.65rem; max-height: 220px; overflow: auto; font: 500 0.74rem/1.45 "JetBrains Mono", "Consolas", monospace; white-space: pre-wrap; color: #dbeafe; }
+  .lx-log-badge { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(148,163,184,.35); padding: .12rem .45rem; letter-spacing: .06em; text-transform: uppercase; font-size: .62rem; line-height: 1; }
+  .lx-log-badge.is-info { color: #86efac; border-color: rgba(134,239,172,.45); background: rgba(22,163,74,.16); }
+  .lx-log-badge.is-warn { color: #fcd34d; border-color: rgba(252,211,77,.42); background: rgba(161,98,7,.22); }
+  .lx-log-badge.is-error { color: #fca5a5; border-color: rgba(252,165,165,.45); background: rgba(185,28,28,.24); }
+  .lx-context-menu { position: fixed; z-index: 120; min-width: 210px; border-radius: .62rem; border: 1px solid rgba(148,163,184,.4); background: #fff; box-shadow: 0 16px 32px rgba(15,23,42,.22); padding: .35rem; display: none; gap: .2rem; }
+  .lx-context-menu.is-open { display: grid; }
+  .lx-context-menu hr { width: 100%; height: 1px; border: 0; background: rgba(148,163,184,.32); margin: .18rem 0; }
+  .lx-context-menu button { border: 0; background: transparent; text-align: left; border-radius: .44rem; padding: .44rem .52rem; color: #0f172a; font: 500 .82rem/1.2 "Space Grotesk", "Noto Sans", system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; }
+  .lx-context-menu button:hover { background: rgba(37,99,235,.1); }
+  .lx-context-menu button[disabled] { opacity: .45; cursor: not-allowed; }
+  .lx-cm-icon { width: 0.95rem; height: 0.95rem; line-height: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .lx-cm-icon :global(svg) { width: 100%; height: 100%; display: block; }
+  .lx-action-modal { width: min(520px, calc(100vw - 1.4rem)); border-radius: .8rem; border: 1px solid #4a5e81; background: #202a3c; color: #e5e7eb; padding: 0; }
+  .lx-action-modal::backdrop { background: rgba(2, 6, 23, 0.62); backdrop-filter: blur(2px); }
+  .lx-action-modal-form { margin: 0; display: grid; gap: .75rem; padding: .85rem; }
+  .lx-action-modal-form header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+  .lx-action-modal-form h3 { margin: 0; font-size: .94rem; color: #f8fafc; }
+  .lx-action-modal-form p { margin: 0; white-space: pre-wrap; color: #cbd5e1; font-size: .84rem; }
+  .lx-action-modal-form [data-action-modal-cancel][aria-label] { width: 1.65rem; height: 1.65rem; border-radius: .4rem; border: 1px solid #4a5e81; background: #1a2435; color: #e5e7eb; padding: 0; line-height: 1; }
+  .lx-action-modal-field { display: grid; gap: .26rem; font-size: .78rem; color: #b4bfd0; }
+  .lx-action-modal-field input { width: 100%; border: 1px solid #465a79; border-radius: .55rem; background: #1a2435; color: #e5e7eb; padding: .52rem .6rem; font: 500 .82rem/1.3 "JetBrains Mono", "Consolas", monospace; }
+  .lx-action-modal-field input:focus { outline: none; border-color: #6f86ab; box-shadow: 0 0 0 2px rgba(111, 134, 171, 0.24); }
+  .lx-action-modal-form footer { display: flex; justify-content: flex-end; gap: .45rem; }
+
+  .ui-button { border-radius: 0.6rem; border: 1px solid rgba(37, 99, 235, 0.3); background: #1d4ed8; color: #eff6ff; padding: 0.5rem 0.8rem; font: 600 0.82rem/1 "Space Grotesk", "Noto Sans", system-ui, sans-serif; }
+  .ui-button--ghost { background: rgba(255, 255, 255, 0.85); color: #0f172a; border-color: rgba(100, 116, 139, 0.28); }
+  .ui-card { border: 1px solid var(--ui-border); border-radius: 0.75rem; background: var(--ui-bg-soft); padding: 0.7rem; display: grid; gap: 0.4rem; }
+  .ui-card h3,.ui-card p,.ui-card ul { margin: 0; }
+  .ui-card h3 { font-size: 0.86rem; }
+  .ui-card p,.ui-card li { font-size: 0.82rem; color: #475569; }
+  .ui-card ul { padding-left: 1.1rem; }
+  .ui-card p,.ui-card li,.lx-log-message,.lx-console-meta span,.lx-console-cwd,.lx-file-path,.lx-console-command,.lx-log-main,.lx-console-out,.lx-console-err { overflow-wrap: anywhere; word-break: break-word; }
+  .lx-mobile-drawer-backdrop,
+  .lx-mobile-fab { display: none; }
+
+  @keyframes lx-skeleton-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+
+  @media (max-width: 1200px) { .docs-shell { grid-template-columns: minmax(220px, var(--lx-left-width)) 10px minmax(0, 1fr); } .docs-rightbar, .lx-resizer--right { display: none; } }
+  @media (max-width: 900px) {
+    .docs-shell { width: 100%; min-height: auto; grid-template-columns: 1fr; padding: 0; }
+    .docs-main { position: static; height: 100svh; min-height: 100svh; max-height: none; padding-right: 0.8rem; padding-bottom: 0.9rem; }
+    .docs-sidebar,
+    .docs-rightbar {
+      display: grid !important;
+      position: fixed;
+      top: max(0px, env(safe-area-inset-top));
+      bottom: 0;
+      width: min(88vw, 360px);
+      height: calc(100svh - max(0px, env(safe-area-inset-top)));
+      max-height: calc(100svh - max(0px, env(safe-area-inset-top)));
+      border-radius: 0;
+      z-index: 1100;
+      transition: transform 220ms ease;
+      box-shadow: 0 18px 46px rgba(2, 6, 23, 0.55);
+    }
+    .docs-sidebar {
+      padding-top: calc(env(safe-area-inset-top) + 0.35rem);
+    }
+    .docs-sidebar { left: 0; transform: translateX(-104%); }
+    .docs-rightbar { right: 0; transform: translateX(104%); }
+    .docs-layout[data-mobile-drawer-open][data-mobile-drawer-side='left'] .docs-sidebar { transform: translateX(0); }
+    .docs-layout[data-mobile-drawer-open][data-mobile-drawer-side='right'] .docs-rightbar { transform: translateX(0); }
+    .lx-mobile-drawer-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 1090;
+      background: rgba(2, 6, 23, 0.56);
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+    .docs-layout[data-mobile-drawer-open] .lx-mobile-drawer-backdrop { opacity: 1; pointer-events: auto; }
+    .docs-sidebar {
+      grid-template-rows: minmax(0, 1fr);
+      gap: 0.55rem;
+      overflow: hidden;
+    }
+    .docs-sidebar .lx-sidebar-pane[data-left-pane='explorer'] {
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 0.45rem;
+    }
+    .docs-sidebar .lx-sidebar-pane[data-left-pane='explorer'] [data-tree-host] {
+      order: 1;
+      min-height: 0;
+      height: 100%;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 0.45rem;
+      overflow: hidden;
+    }
+    .docs-sidebar .lx-sidebar-pane[data-left-pane='explorer'] .lx-tree-root {
+      order: 1;
+      min-height: 0;
+      height: auto;
+      display: grid;
+      align-content: start;
+      overflow: auto;
+    }
+    .docs-sidebar .lx-sidebar-pane[data-left-pane='explorer'] .lx-explorer-path-label {
+      order: 2;
+      margin: 0;
+    }
+    .docs-sidebar .lx-sidebar-pane[data-left-pane='explorer'] .lx-sidebar-head {
+      order: 2;
+      margin: 0;
+      padding-top: 0.2rem;
+      border-top: 1px solid #303744;
+    }
+    .lx-mobile-fab { display: none !important; }
+    .lx-mobile-fab-btn {
+      border: 1px solid #3b4657;
+      background: #1a2230;
+      color: #e5e7eb;
+      border-radius: 0.66rem;
+      padding: 0.4rem 0.58rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.36rem;
+      font: 600 0.78rem/1 "Space Grotesk", "Noto Sans", system-ui, sans-serif;
+    }
+    .lx-resizer { display: none; }
+    .lx-main-toolbar {
+      display: none;
+    }
+    .lx-layout-switch { width: 100%; }
+    .lx-layout-switch .ui-button { flex: 1 1 0; text-align: center; }
+  }
+
+  /* Dark gray theme */
+  .docs-layout {
+    --lx-bg: #0b0d12;
+    --lx-surface: #12151b;
+    --lx-surface-2: #181c23;
+    --lx-border: #2d3440;
+    --lx-text: #e5e7eb;
+    --lx-muted: #9ca3af;
+    background:
+      radial-gradient(980px 420px at 18% -10%, rgba(148,163,184,.16), transparent 60%),
+      radial-gradient(820px 360px at 85% -8%, rgba(75,85,99,.16), transparent 62%),
+      linear-gradient(180deg, #10131a 0%, #0b0d12 100%);
+    color: var(--lx-text);
+  }
+  .docs-sidebar,
+  .docs-rightbar,
+  .docs-main {
+    background: var(--lx-surface);
+    border-color: var(--lx-border);
+    box-shadow: 0 14px 34px rgba(1, 6, 16, 0.45), inset 0 1px 0 rgba(148, 163, 184, 0.08);
+  }
+  .docs-sidebar-title {
+    color: var(--lx-muted);
+  }
+  .lx-main-toolbar {
+    border: 1px solid var(--lx-border);
+    border-radius: 0.82rem;
+    padding: 0.42rem;
+    background: linear-gradient(180deg, rgba(27, 31, 39, 0.88), rgba(19, 22, 30, 0.92));
+  }
+  .lx-content-tabs,
+  .lx-right-tabs {
+    background: transparent;
+    border-color: transparent;
+    padding: 0;
+    gap: 0.28rem;
+  }
+  .lx-content-tab,
+  .lx-right-tab {
+    background: #10141b;
+    border-color: #323946;
+    color: #cbd5e1;
+  }
+  .lx-content-tab.is-active,
+  .lx-right-tab.is-active {
+    background: #1f252f;
+    border-color: #475163;
+    color: #f3f4f6;
+    box-shadow: inset 0 1px 0 rgba(203, 213, 225, 0.24);
+  }
+  .lx-layout-switch .ui-button.is-active {
+    background: #1f252f;
+    border-color: #475163;
+    color: #f3f4f6;
+  }
+  :global(.lx-node-name),
+  .ui-card h3,
+  .ui-card p,
+  .ui-card li,
+  .lx-console-status,
+  .lx-file-meta {
+    color: #cbd5e1;
+  }
+  .lx-explorer-path-label,
+  .lx-console-form label,
+  .lx-logs-head label {
+    color: #aeb7c5;
+  }
+  .lx-explorer-path-input,
+  .lx-console-form input,
+  .lx-console-form select,
+  .lx-logs-head select {
+    background: #0d1016;
+    color: #e5e7eb;
+    border-color: #323946;
+    box-shadow: none;
+  }
+  .lx-explorer-path-menu {
+    background: #0f1520;
+    border-color: #3a465a;
+    box-shadow: 0 14px 32px rgba(2, 8, 23, 0.62);
+  }
+  :global(.lx-explorer-path-option) {
+    color: #e5e7eb;
+  }
+  :global(.lx-explorer-path-option:hover) {
+    background: #1f2a3b;
+  }
+  .lx-file-header,
+  .lx-console-form,
+  .lx-logs-head {
+    background: #171b22;
+    border-color: #313845;
+  }
+  .lx-console-cwd {
+    background: #0d1016;
+    border-color: #323946;
+    color: #d1d5db;
+  }
+  .lx-file-open {
+    background: #202631;
+    border-color: #475163;
+    color: #e5e7eb;
+  }
+  .ui-button {
+    background: #3f4756;
+    border-color: #596174;
+    color: #f3f4f6;
+  }
+  .ui-button--ghost {
+    background: #151a22;
+    border-color: #303744;
+    color: #e5e7eb;
+  }
+  .ui-card {
+    background: #161b23;
+    border-color: #303744;
+  }
+  .lx-context-menu {
+    background: #151a22;
+    border-color: #303744;
+  }
+  .lx-context-menu button {
+    color: #e5e7eb;
+  }
+  .lx-context-menu button:hover {
+    background: #202631;
+  }
+  .lx-inline-panel {
+    background: #161b23;
+    border-color: #303744;
+  }
+  .docs-layout * {
+    scrollbar-width: thin;
+    scrollbar-color: #4b5563 #0f131a;
+  }
+  .docs-layout *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .docs-layout *::-webkit-scrollbar-track {
+    background: #0f131a;
+  }
+  .docs-layout *::-webkit-scrollbar-thumb {
+    background: #4b5563;
+    border-radius: 999px;
+    border: 2px solid #0f131a;
+  }
+  .docs-layout *::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+  }
+  .docs-layout *::-webkit-scrollbar-corner {
+    background: #0f131a;
+  }
+
+  /* Force editor preview area to always be 100vh with internal scroll */
+  .lx-panel[data-panel='file'].is-active {
+    display: grid !important;
+    grid-template-rows: minmax(0, 100vh) auto !important;
+    align-content: start;
+  }
+  .lx-panel[data-panel='file'].is-active .lx-file-body {
+    height: 100vh !important;
+    min-height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: auto !important;
+  }
+</style>
+
+

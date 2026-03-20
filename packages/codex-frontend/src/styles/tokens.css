@@ -1,0 +1,17 @@
+:root {
+  --cw-bg: #f2f6ff;
+  --cw-surface: #ffffff;
+  --cw-surface-2: #f8fbff;
+  --cw-border: rgba(69, 104, 252, 0.28);
+  --cw-text: #0f172a;
+  --cw-text-soft: #475569;
+  --cw-accent: #1d4ed8;
+  --cw-success: #16a34a;
+  --cw-warning: #b45309;
+  --cw-danger: #dc2626;
+  --cw-radius: 16px;
+  --cw-gap: 16px;
+  --cw-shadow: 0 16px 36px rgba(22, 38, 82, 0.12);
+  --cw-font: "Space Grotesk", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+  --cw-font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}

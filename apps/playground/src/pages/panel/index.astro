@@ -1,0 +1,22 @@
+﻿---
+import '../../styles/global.css';
+import { CodexPanelShell } from '@luxicode/codex-frontend';
+
+const agentBaseUrl = import.meta.env.PUBLIC_CODEX_AGENT_URL ?? 'http://127.0.0.1:4872';
+const tabs = [
+  { label: 'Panel', href: '/panel', active: true },
+  { label: 'Playground', href: '/', active: false }
+];
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f172a'/%3E%3Cpath d='M18 46V18h28v28H18Zm6-6h16V24H24v16Z' fill='%23e2e8f0'/%3E%3C/svg%3E" />
+    <title>Luxicode Panel</title>
+  </head>
+  <body>
+    <CodexPanelShell agentBaseUrl={agentBaseUrl} tabs={tabs} />
+  </body>
+</html>

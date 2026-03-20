@@ -1,0 +1,62 @@
+{
+  "name": "@luxicode/codex-backend",
+  "version": "0.2.0",
+  "description": "Node.js + TypeScript backend package for a local Codex workbench agent.",
+  "keywords": [
+    "codex",
+    "workbench",
+    "backend",
+    "fastify",
+    "agent"
+  ],
+  "homepage": "https://github.com/your-org/orion#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/orion.git",
+    "directory": "packages/codex-backend"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/orion/issues"
+  },
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.en.md",
+    "README.es.md"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsup src/index.ts src/server.ts --format esm --dts",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test test/**/*.test.ts"
+  },
+  "dependencies": {
+    "@luxicode/codex-shared": "workspace:*",
+    "better-sqlite3": "^11.10.0",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.0",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^24.3.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}

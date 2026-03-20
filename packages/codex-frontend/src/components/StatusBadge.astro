@@ -1,0 +1,33 @@
+---
+interface Props {
+  label: string;
+  tone?: 'neutral' | 'success' | 'warning';
+  statusId?: string;
+}
+
+const { label, tone = 'neutral', statusId } = Astro.props;
+---
+
+<span id={statusId} class={`cw-status cw-status--${tone}`}>{label}</span>
+
+<style>
+  .cw-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--cw-border);
+    border-radius: 999px;
+    font: 600 0.75rem/1 var(--cw-font);
+    color: var(--cw-text);
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .cw-status--success {
+    color: var(--cw-success);
+  }
+
+  .cw-status--warning {
+    color: var(--cw-warning);
+  }
+</style>

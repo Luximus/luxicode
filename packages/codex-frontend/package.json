@@ -1,0 +1,58 @@
+{
+  "name": "@luxicode/codex-frontend",
+  "version": "0.2.0",
+  "description": "Embeddable Astro workbench components for the Codex Workbench.",
+  "keywords": [
+    "codex",
+    "workbench",
+    "astro",
+    "ui",
+    "components"
+  ],
+  "homepage": "https://github.com/your-org/orion#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/orion.git",
+    "directory": "packages/codex-frontend"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/orion/issues"
+  },
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "bin",
+    "src",
+    "README.en.md",
+    "README.es.md"
+  ],
+  "bin": {
+    "luxicode-codex": "./bin/luxicode-codex.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/tokens.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "echo 'Astro package: publish source files directly'",
+    "check": "astro check"
+  },
+  "peerDependencies": {
+    "astro": "^5.0.0"
+  },
+  "dependencies": {
+    "@luxicode/codex-shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.8",
+    "astro": "^5.12.2",
+    "typescript": "^5.9.2"
+  }
+}
+

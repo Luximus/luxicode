@@ -1,0 +1,733 @@
+﻿---
+import {
+  CODEX_WORKBENCH_EVENTS_PATH,
+  type CodexDiffSummary,
+  type CodexThreadSummary,
+  type CodexWorkbenchConfig,
+  type CodexWorkbenchData
+} from '@luxicode/codex-shared';
+import { formatAuthMode } from '../lib/format';
+import StatusBadge from './StatusBadge.astro';
+import '../styles/tokens.css';
+
+interface Props {
+  config: CodexWorkbenchConfig;
+  data: CodexWorkbenchData;
+  title?: string;
+  enableLiveUpdates?: boolean;
+  liveEventsUrl?: string;
+}
+
+const {
+  config,
+  data,
+  title = data.productName,
+  enableLiveUpdates = false,
+  liveEventsUrl
+} = Astro.props;
+
+const isCompact = Boolean(config.compact);
+const authLabel = formatAuthMode(data.authMode);
+const rateTone = data.rateLimits.usedPercent >= 85 ? 'warning' : 'success';
+const visibleSessions = isCompact ? data.sessions.slice(0, 3) : data.sessions;
+
+const shellId = `cw-shell-${Math.random().toString(36).slice(2, 10)}`;
+const connectionStatusId = `${shellId}-connection`;
+const authRateId = `${shellId}-auth-rate`;
+const sessionListId = `${shellId}-sessions`;
+const sessionMetaId = `${shellId}-session-meta`;
+const threadTitleId = `${shellId}-thread-title`;
+const threadListId = `${shellId}-thread-list`;
+const diffListId = `${shellId}-diff-list`;
+
+const resolvedEventsUrl =
+  liveEventsUrl ?? new URL(CODEX_WORKBENCH_EVENTS_PATH, `${config.agentBaseUrl}/`).toString();
+
+const thread: CodexThreadSummary | null = data.activeThread;
+const diffs: CodexDiffSummary[] = data.pendingDiffs;
+---
+
+<section
+  id={shellId}
+  class={`cw-shell ${isCompact ? 'cw-shell--compact' : 'cw-shell--full'}`}
+>
+  <header class="cw-topbar navai-panel-topbar">
+    <div class="cw-brand">
+      <p class="cw-eyebrow">{title}</p>
+      <h1 class="cw-title">{data.productSubtitle}</h1>
+    </div>
+    <div class="cw-statuses navai-panel-topbar-statuses">
+      <StatusBadge statusId={connectionStatusId} label={data.statusLabel} tone="success" />
+      <StatusBadge
+        statusId={authRateId}
+        label={`${authLabel} - ${data.rateLimits.usedPercent}%`}
+        tone={rateTone}
+      />
+    </div>
+  </header>
+
+  <div class="cw-layout navai-panel-grid">
+    <aside class="cw-sidebar navai-panel-sidebar">
+      <div class="cw-card navai-panel-card navai-panel-card--summary">
+        <div class="navai-panel-summary-copy">
+          <p class="cw-section-title">Workspace</p>
+          {data.workspace ? (
+            <>
+              <strong>{data.workspace.root}</strong>
+              <p>{data.workspace.fileCount} files - {data.workspace.directoryCount} folders</p>
+            </>
+          ) : <p>No workspace selected.</p>}
+        </div>
+        <div class="navai-panel-summary-meta">
+          <span class="navai-panel-summary-count">{data.sessions.length}</span>
+          <span class="navai-panel-summary-label">active sessions</span>
+        </div>
+      </div>
+
+      <div class="cw-card navai-panel-card navai-panel-sidebar-section">
+        <p class="cw-section-title">Modules</p>
+        <div class="navai-panel-module-nav">
+          <button type="button" class="navai-panel-kpi-sidebar-card is-active">
+            <span>Workbench overview</span>
+            <strong>{data.sessions.length}</strong>
+          </button>
+          <button type="button" class="navai-panel-kpi-sidebar-card">
+            <span>Thread controls</span>
+            <strong>{thread ? thread.messages.length : 0}</strong>
+          </button>
+          <button type="button" class="navai-panel-kpi-sidebar-card">
+            <span>Diff approvals</span>
+            <strong>{diffs.length}</strong>
+          </button>
+          <button type="button" class="navai-panel-kpi-sidebar-card">
+            <span>Auth mode</span>
+            <strong>{formatAuthMode(data.authMode)}</strong>
+          </button>
+        </div>
+      </div>
+
+      <div class="cw-card navai-panel-card">
+        <p class="cw-section-title">Runtime config</p>
+        <ul class="navai-panel-runtime-list">
+          <li>Agent: {config.agentBaseUrl}</li>
+          <li>Default auth: {config.defaultAuthMode}</li>
+          <li>Fallback: {config.allowApiKeyFallback ? 'enabled' : 'disabled'}</li>
+          <li>Language: {config.defaultLanguage}</li>
+          <li>Layout: {isCompact ? 'compact' : 'full-shell'}</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="cw-main navai-panel-main">
+      <div class="cw-card navai-panel-card navai-panel-dashboard-hero">
+        <div class="navai-panel-dashboard-copy">
+          <p class="cw-section-title">Sessions</p>
+          <h2 class="navai-panel-editor-title">Operations Timeline</h2>
+        </div>
+        <div id={sessionListId} class="cw-list">
+          {visibleSessions.length > 0 ? (
+            visibleSessions.map((session) => (
+              <article class="cw-list-item" data-session-id={session.id}>
+                <div>
+                  <strong>{session.title}</strong>
+                  <p>{session.model} - {formatAuthMode(session.authMode)}</p>
+                </div>
+                <time datetime={session.lastUpdatedAt}>{session.lastUpdatedAt}</time>
+              </article>
+            ))
+          ) : (
+            <p class="cw-empty">No sessions yet.</p>
+          )}
+        </div>
+        <p id={sessionMetaId} class="cw-meta">
+          {isCompact && data.sessions.length > visibleSessions.length
+            ? `Showing ${visibleSessions.length} of ${data.sessions.length} sessions`
+            : `${data.sessions.length} total sessions`}
+        </p>
+      </div>
+
+      {!isCompact && (
+        <div class="cw-main-secondary navai-panel-chart-grid-panels">
+          <div class="cw-card navai-panel-card">
+            <p class="cw-section-title">Active Thread</p>
+            <strong id={threadTitleId}>{thread?.title ?? 'No active thread'}</strong>
+            <div id={threadListId} class="cw-thread-list">
+              {thread && thread.messages.length > 0 ? (
+                thread.messages.slice(-4).map((message) => (
+                  <article class="cw-thread-item">
+                    <p class="cw-thread-role">{message.role}</p>
+                    <p>{message.content}</p>
+                  </article>
+                ))
+              ) : (
+                <p class="cw-empty">No messages yet.</p>
+              )}
+            </div>
+          </div>
+
+          <div class="cw-card navai-panel-card">
+            <p class="cw-section-title">Pending Diffs</p>
+            <div id={diffListId} class="cw-diff-list">
+              {diffs.length > 0 ? (
+                diffs.slice(0, 3).map((diff) => (
+                  <article class="cw-diff-item">
+                    <strong>{diff.title}</strong>
+                    <p>{diff.files.length} file(s)</p>
+                  </article>
+                ))
+              ) : (
+                <p class="cw-empty">No pending diffs.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isCompact && (
+        <div class="cw-card navai-panel-card">
+          <p class="cw-section-title">Compact Summary</p>
+          <p>Thread: {thread ? thread.title : 'none'}</p>
+          <p>Diffs: {diffs.length}</p>
+        </div>
+      )}
+
+      <div class="cw-card navai-panel-card">
+        <p class="cw-section-title">Host app integration</p>
+        <p>
+          This component is meant to receive typed data from the consuming application.
+          Use the frontend package as your UI layer and feed it with state from your agent or API.
+        </p>
+      </div>
+    </main>
+  </div>
+</section>
+
+{enableLiveUpdates && (
+  <script
+    is:inline
+    define:vars={{
+      connectionStatusId,
+      authRateId,
+      sessionListId,
+      sessionMetaId,
+      threadTitleId,
+      threadListId,
+      diffListId,
+      resolvedEventsUrl,
+      initialSessions: data.sessions,
+      initialAuthMode: data.authMode,
+      initialRateLimitPercent: data.rateLimits.usedPercent,
+      initialThread: data.activeThread,
+      initialDiffs: data.pendingDiffs,
+      compactMode: isCompact
+    }}
+  >
+    // @ts-nocheck
+    (() => {
+      if (typeof window === 'undefined') return;
+      if (!('EventSource' in window)) return;
+
+      const connectionStatus = document.getElementById(connectionStatusId);
+      const authRateStatus = document.getElementById(authRateId);
+      const sessionList = document.getElementById(sessionListId);
+      const sessionMeta = document.getElementById(sessionMetaId);
+      const threadTitle = document.getElementById(threadTitleId);
+      const threadList = document.getElementById(threadListId);
+      const diffList = document.getElementById(diffListId);
+      if (!connectionStatus || !authRateStatus || !sessionList || !sessionMeta) return;
+
+      const sessions = new Map((initialSessions || []).map((session) => [session.id, session]));
+      let currentAuthMode = initialAuthMode;
+      let currentRatePercent = initialRateLimitPercent;
+      let activeThread = initialThread || null;
+      let pendingDiffs = [...(initialDiffs || [])];
+
+      const escapeHtml = (value) =>
+        String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+
+      const formatClientAuthMode = (mode) => {
+        if (!mode) return 'Not connected';
+        if (mode === 'chatgpt') return 'ChatGPT';
+        if (mode === 'apikey') return 'API key';
+        return 'ChatGPT external tokens';
+      };
+
+      const updateAuthRateStatus = () => {
+        authRateStatus.textContent = `${formatClientAuthMode(currentAuthMode)} - ${currentRatePercent}%`;
+        const isWarning = Number(currentRatePercent) >= 85;
+        authRateStatus.classList.toggle('cw-status--warning', isWarning);
+        authRateStatus.classList.toggle('cw-status--success', !isWarning);
+      };
+
+      const renderSessions = () => {
+        const orderedSessions = [...sessions.values()].sort((a, b) =>
+          b.lastUpdatedAt.localeCompare(a.lastUpdatedAt)
+        );
+        const visibleSessions = compactMode ? orderedSessions.slice(0, 3) : orderedSessions;
+
+        if (visibleSessions.length === 0) {
+          sessionList.innerHTML = '<p class="cw-empty">No sessions yet.</p>';
+        } else {
+          sessionList.innerHTML = visibleSessions
+            .map((session) => {
+              const sessionTitle = escapeHtml(session.title);
+              const sessionModel = escapeHtml(session.model);
+              const sessionAuthLabel = escapeHtml(formatClientAuthMode(session.authMode));
+              const updatedAt = escapeHtml(session.lastUpdatedAt);
+              const sessionId = escapeHtml(session.id);
+
+              return `<article class="cw-list-item" data-session-id="${sessionId}">
+  <div>
+    <strong>${sessionTitle}</strong>
+    <p>${sessionModel} - ${sessionAuthLabel}</p>
+  </div>
+  <time datetime="${updatedAt}">${updatedAt}</time>
+</article>`;
+            })
+            .join('');
+        }
+
+        if (compactMode && orderedSessions.length > visibleSessions.length) {
+          sessionMeta.textContent = `Showing ${visibleSessions.length} of ${orderedSessions.length} sessions`;
+        } else {
+          sessionMeta.textContent = `${orderedSessions.length} total sessions`;
+        }
+      };
+
+      const renderThread = () => {
+        if (!threadTitle || !threadList) return;
+        if (!activeThread) {
+          threadTitle.textContent = 'No active thread';
+          threadList.innerHTML = '<p class="cw-empty">No messages yet.</p>';
+          return;
+        }
+
+        threadTitle.textContent = activeThread.title;
+        const messages = activeThread.messages.slice(-4);
+        if (messages.length === 0) {
+          threadList.innerHTML = '<p class="cw-empty">No messages yet.</p>';
+          return;
+        }
+
+        threadList.innerHTML = messages
+          .map((message) => {
+            const role = escapeHtml(message.role);
+            const content = escapeHtml(message.content);
+            return `<article class="cw-thread-item">
+  <p class="cw-thread-role">${role}</p>
+  <p>${content}</p>
+</article>`;
+          })
+          .join('');
+      };
+
+      const renderDiffs = () => {
+        if (!diffList) return;
+        const topDiffs = pendingDiffs.slice(0, 3);
+        if (topDiffs.length === 0) {
+          diffList.innerHTML = '<p class="cw-empty">No pending diffs.</p>';
+          return;
+        }
+
+        diffList.innerHTML = topDiffs
+          .map((diff) => {
+            const title = escapeHtml(diff.title);
+            const fileCount = diff.files.length;
+            return `<article class="cw-diff-item">
+  <strong>${title}</strong>
+  <p>${fileCount} file(s)</p>
+</article>`;
+          })
+          .join('');
+      };
+
+      updateAuthRateStatus();
+      renderSessions();
+      renderThread();
+      renderDiffs();
+
+      const events = new EventSource(resolvedEventsUrl);
+
+      events.onopen = () => {
+        connectionStatus.textContent = 'Agent connected (live)';
+      };
+
+      events.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+
+          if (payload?.type === 'agent.status') {
+            if (payload.status === 'starting') connectionStatus.textContent = 'Agent starting...';
+            if (payload.status === 'ready') connectionStatus.textContent = 'Agent connected (live)';
+            if (payload.status === 'error') connectionStatus.textContent = 'Agent error';
+            return;
+          }
+
+          if (payload?.type === 'auth.mode.changed') {
+            currentAuthMode = payload.mode;
+            updateAuthRateStatus();
+            return;
+          }
+
+          if (payload?.type === 'auth.rate_limits.updated') {
+            currentRatePercent = payload.value?.usedPercent ?? currentRatePercent;
+            updateAuthRateStatus();
+            return;
+          }
+
+          if (payload?.type === 'thread.created' && payload.thread?.id) {
+            activeThread = payload.thread;
+            renderThread();
+            return;
+          }
+
+          if (payload?.type === 'thread.message.added' && payload.message?.id) {
+            if (!activeThread || activeThread.id !== payload.threadId) {
+              activeThread = {
+                id: payload.threadId,
+                title: `Thread ${payload.threadId}`,
+                messages: [],
+                updatedAt: payload.message.createdAt
+              };
+            }
+            activeThread = {
+              ...activeThread,
+              messages: [...activeThread.messages, payload.message],
+              updatedAt: payload.message.createdAt
+            };
+            renderThread();
+            return;
+          }
+
+          if (payload?.type === 'diff.updated' && payload.diff?.id) {
+            const existingIndex = pendingDiffs.findIndex((item) => item.id === payload.diff.id);
+            if (existingIndex >= 0) {
+              pendingDiffs[existingIndex] = payload.diff;
+            } else {
+              pendingDiffs = [payload.diff, ...pendingDiffs];
+            }
+            renderDiffs();
+            return;
+          }
+
+          if (payload?.type === 'session.updated' && payload.session?.id) {
+            sessions.set(payload.session.id, payload.session);
+            renderSessions();
+            return;
+          }
+
+          if (payload?.type === 'error') {
+            connectionStatus.textContent = `Agent error: ${payload.code || 'unknown'}`;
+          }
+        } catch {
+          // Ignore malformed event payloads to keep the UI responsive.
+        }
+      };
+
+      events.onerror = () => {
+        connectionStatus.textContent = 'Agent disconnected';
+      };
+
+      window.addEventListener(
+        'beforeunload',
+        () => {
+          events.close();
+        },
+        { once: true }
+      );
+    })();
+  </script>
+)}
+
+<style>
+  .cw-shell {
+    font-family: var(--cw-font);
+    color: var(--cw-text);
+    background:
+      radial-gradient(1100px 380px at 52% -12%, rgba(125, 167, 255, 0.25), rgba(125, 167, 255, 0)),
+      linear-gradient(180deg, #f6f9ff 0%, #f4f6fb 100%);
+    border: 1px solid var(--cw-border);
+    border-radius: 20px;
+    box-shadow: var(--cw-shadow);
+  }
+
+  .cw-shell--full {
+    padding: 1rem;
+  }
+
+  .cw-shell--compact {
+    padding: 0.9rem;
+  }
+
+  .cw-topbar,
+  .cw-layout,
+  .cw-statuses,
+  .cw-list-item {
+    display: flex;
+  }
+
+  .cw-topbar,
+  .cw-list-item {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cw-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    min-height: 3.8rem;
+    border-bottom: 1px solid rgba(69, 104, 252, 0.2);
+    background: rgba(248, 251, 255, 0.92);
+    backdrop-filter: blur(10px);
+    padding-bottom: 0.75rem;
+  }
+
+  .cw-title {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .cw-layout {
+    gap: 1rem;
+  }
+
+  .cw-sidebar {
+    width: min(340px, 36%);
+    display: grid;
+    gap: 1rem;
+  }
+
+  .cw-main {
+    flex: 1;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .cw-main-secondary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .cw-card {
+    background: linear-gradient(180deg, #ffffff, #f8fbff);
+    border: 1px solid rgba(69, 104, 252, 0.28);
+    border-radius: 0.95rem;
+    padding: 1rem;
+  }
+
+  .navai-panel-card--summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .navai-panel-summary-copy {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .navai-panel-summary-meta {
+    min-width: 8.6rem;
+    padding: 0.8rem;
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    border-radius: 0.95rem;
+    background: rgba(255, 255, 255, 0.72);
+    display: grid;
+    text-align: center;
+  }
+
+  .navai-panel-summary-count {
+    color: #1d4ed8;
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .navai-panel-summary-label {
+    color: #475569;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+
+  .navai-panel-module-nav {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .navai-panel-kpi-sidebar-card {
+    width: 100%;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid rgba(113, 113, 122, 0.24);
+    border-radius: 0.9rem;
+    background: rgba(28, 28, 29, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    color: #f4f4f5;
+    text-align: left;
+  }
+
+  .navai-panel-kpi-sidebar-card strong {
+    color: #f4f4f5;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .navai-panel-kpi-sidebar-card span {
+    color: #d4d4d8;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .navai-panel-kpi-sidebar-card:hover,
+  .navai-panel-kpi-sidebar-card.is-active {
+    border-color: rgba(161, 161, 170, 0.46);
+    background: rgba(47, 47, 48, 0.92);
+    transform: translateY(-1px);
+  }
+
+  .navai-panel-runtime-list {
+    margin: 0;
+    padding-left: 1rem;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .navai-panel-dashboard-copy {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .navai-panel-editor-title {
+    margin: 0;
+    min-width: 0;
+    font-size: clamp(1.4rem, 2.1vw, 1.8rem);
+    line-height: 1.1;
+  }
+
+  .cw-eyebrow,
+  .cw-section-title,
+  .cw-card p,
+  .cw-card li,
+  .cw-meta,
+  time {
+    color: var(--cw-text-soft);
+  }
+
+  .cw-empty {
+    margin: 0;
+    color: var(--cw-text-soft);
+  }
+
+  .cw-meta {
+    margin: 0.75rem 0 0;
+    font-size: 0.82rem;
+  }
+
+  .cw-thread-list,
+  .cw-diff-list,
+  .cw-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .cw-thread-item,
+  .cw-diff-item {
+    padding: 0.75rem;
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.64);
+  }
+
+  .cw-thread-role {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.72rem;
+    margin: 0 0 0.4rem;
+  }
+
+  .cw-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    margin: 0 0 0.4rem;
+    color: #1d4ed8;
+    font-weight: 700;
+  }
+
+  .cw-section-title {
+    margin: 0 0 0.75rem;
+    color: #1d4ed8;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .cw-statuses {
+    gap: 0.75rem;
+  }
+
+  .cw-list-item {
+    gap: 1rem;
+    padding: 0.9rem 0;
+    border-top: 1px solid rgba(37, 99, 235, 0.14);
+  }
+
+  .cw-list-item:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  strong {
+    display: block;
+    color: var(--cw-text);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1rem;
+  }
+
+  .cw-shell--compact .cw-layout {
+    flex-direction: column;
+  }
+
+  .cw-shell--compact .cw-sidebar {
+    width: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 1100px) {
+    .cw-main-secondary {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .cw-layout {
+      flex-direction: column;
+    }
+
+    .cw-sidebar {
+      width: auto;
+      grid-template-columns: 1fr;
+    }
+
+    .cw-topbar {
+      position: static;
+    }
+  }
+</style>
+
